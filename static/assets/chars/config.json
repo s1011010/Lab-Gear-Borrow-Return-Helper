@@ -1,0 +1,65 @@
+[
+  {
+    "id": "deepseek",
+    "name": "DeepSeek / 大肥鱼",
+    "file": "/static/assets/chars/deepseek.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "gemini",
+    "name": "Gemini / 双子",
+    "file": "/static/assets/chars/gemini.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "claude",
+    "name": "Claude / 克洛德",
+    "file": "/static/assets/chars/claude.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "gpt",
+    "name": "GPT / 小吉",
+    "file": "/static/assets/chars/gpt.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "grok",
+    "name": "Grok / 洛可",
+    "file": "/static/assets/chars/grok.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "glm",
+    "name": "GLM / 智谱",
+    "file": "/static/assets/chars/glm.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "kimi",
+    "name": "Kimi / 月见",
+    "file": "/static/assets/chars/kimi.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "minimax",
+    "name": "MiniMax / 海螺",
+    "file": "/static/assets/chars/minimax.png",
+    "width": 420,
+    "height": 560
+  },
+  {
+    "id": "qwen",
+    "name": "Qwen / 千问",
+    "file": "/static/assets/chars/qwen.png",
+    "width": 420,
+    "height": 560
+  }
+]

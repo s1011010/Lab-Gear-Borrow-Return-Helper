@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>信通实训室 · 设备借还助手</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="hud-shell">
+    <!-- 顶部 HUD 标题栏 -->
+    <header class="hud-header">
+      <div class="brand">
+        <div class="brand-mark">XT</div>
+        <div>
+          <div class="brand-title" data-i18n="appTitle">信通实训室 · 设备借还助手</div>
+          <div class="brand-sub">EQUIPMENT CHECKOUT / CHECK-IN ASSISTANT · V1.1R</div>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="meta-pill"><span class="dot dot-cyan"></span><span data-i18n="handoverAt">接班时点</span> <b id="handover-at">2026-12-18 17:00</b></div>
+        <div class="meta-pill"><span class="dot dot-blue"></span><span data-i18n="asOf">核对基准</span>
+          <select id="as-of-select" class="asof-select">
+            <option value="2026-12-18">接班时点 2026-12-18</option>
+            <option value="today">今天</option>
+          </select>
+        </div>
+        <div class="meta-pill" id="model-pill"><span class="dot dot-amber"></span><b id="model-mode">初始化中</b></div>
+        <button class="icon-btn" id="settings-btn" title="设置 · Settings" aria-label="设置">⚙</button>
+      </div>
+    </header>
+
+    <!-- 右上角值班 Q 版角色（右键切换皮肤 / 大小 / 移动固定 / 隐藏） -->
+    <aside class="whale-companion" id="whale" title="左键互动 · 右键菜单（更换皮肤 / 大小 / 移动固定 / 隐藏）">
+      <div class="whale-bubble" id="whale-bubble">按资产编号核对贴纸哦～</div>
+      <div class="whale-stage" id="whale-stage">
+        <div class="whale-body" id="whale-body">
+          <img src="/static/assets/chars/deepseek.png" alt="值班助手" class="whale-art" id="whale-art" draggable="false" />
+        </div>
+      </div>
+      <div class="whale-name" id="whale-name">DeepSeek / 大肥鱼</div>
+    </aside>
+
+    <button class="whale-restore hidden" id="whale-restore" title="显示值班助手（Alt+W）" data-i18n="restoreBtn">显示助手</button>
+
+    <!-- 右键菜单 -->
+    <div class="comp-menu hidden" id="comp-menu" role="menu">
+      <div class="comp-menu-head" data-i18n="compMenuHead">值班助手 · 组件菜单</div>
+      <div class="comp-menu-item" id="menu-skins-toggle"><span data-i18n="menuSkin">🎨 更换皮肤</span><span class="arrow">▸</span></div>
+      <div class="comp-menu-item" id="menu-size-toggle"><span data-i18n="menuSize">📐 显示大小</span><span class="arrow" id="menu-size-val">中</span></div>
+      <div class="comp-menu-item" id="menu-fixed" data-toggle="fixed"><span data-i18n="menuFixed">📌 固定位置</span><span class="check" id="menu-fixed-check">✓</span></div>
+      <div class="comp-menu-item" id="menu-reset-pos"><span data-i18n="menuResetPos">↩ 回到右上角</span></div>
+      <div class="comp-menu-item" id="menu-hide"><span data-i18n="menuHide">🙈 隐藏组件</span><span class="shortcut">Alt+W</span></div>
+      <div class="comp-menu-sep"></div>
+      <div class="comp-menu-item" data-toggle="cursor"><span data-i18n="menuCursor">🖱️ 鼠标皮肤</span><span class="check">✓</span></div>
+      <div class="comp-menu-item" data-toggle="bubble"><span data-i18n="menuBubble">💬 气泡提示</span><span class="check">✓</span></div>
+      <div class="comp-menu-sep"></div>
+      <div class="comp-menu-item" id="menu-reset"><span data-i18n="menuReset">↺ 恢复默认皮肤</span></div>
+      <div class="comp-menu-sep"></div>
+      <div class="comp-menu-item" id="menu-open-settings"><span data-i18n="menuSettings">⚙️ 系统设置</span></div>
+      <div class="skin-panel hidden" id="skin-panel">
+        <div class="skin-panel-title" data-i18n="skinPanelTitle">选择 Q 版角色（9 款）</div>
+        <div class="skin-list" id="skin-list"></div>
+      </div>
+      <div class="skin-panel hidden" id="size-panel">
+        <div class="skin-panel-title" data-i18n="sizePanelTitle">选择角色显示大小</div>
+        <div class="size-options" id="size-options"></div>
+      </div>
+    </div>
+
+    <!-- 界面右键菜单（页面任意空白处） -->
+    <div class="comp-menu hidden" id="page-menu" role="menu">
+      <div class="comp-menu-head" data-i18n="pageMenuHead">界面快捷菜单</div>
+      <div class="comp-menu-item" data-page-toggle="cursorEnabled"><span data-i18n="menuCursor">🖱️ 鼠标皮肤</span><span class="check">✓</span></div>
+      <div class="comp-menu-item" data-page-toggle="bubble"><span data-i18n="menuBubble">💬 气泡提示</span><span class="check">✓</span></div>
+      <div class="comp-menu-item" data-page-toggle="compact"><span data-i18n="pageCompact">▦ 紧凑布局</span><span class="check">—</span></div>
+      <div class="comp-menu-item" data-page-toggle="reducedMotion"><span data-i18n="pageReducedMotion">✨ 减少动效</span><span class="check">—</span></div>
+      <div class="comp-menu-sep"></div>
+      <div class="comp-menu-item" id="page-menu-refresh"><span data-i18n="pageRefresh">🔄 刷新页面</span></div>
+      <div class="comp-menu-item" id="page-menu-settings"><span data-i18n="menuSettings">⚙️ 系统设置</span></div>
+    </div>
+
+    <!-- 环形仪表 KPI -->
+    <section class="kpi-row" id="kpi-row">
+      <div class="panel kpi-card" data-kpi="total">
+        <div class="kpi-ring">
+          <svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="40" /><circle class="ring-fg cyan" cx="50" cy="50" r="40" id="ring-total" /></svg>
+          <div class="kpi-num" id="kpi-total">--</div>
+        </div>
+        <div class="kpi-label" data-i18n="kpiTotal">台账设备总数</div>
+        <div class="kpi-sub" data-i18n="kpiTotalSub">按资产编号认实物</div>
+      </div>
+      <div class="panel kpi-card" data-kpi="out">
+        <div class="kpi-ring">
+          <svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="40" /><circle class="ring-fg amber" cx="50" cy="50" r="40" id="ring-out" /></svg>
+          <div class="kpi-num" id="kpi-out">--</div>
+        </div>
+        <div class="kpi-label" data-i18n="kpiOut">当前在外（未点收）</div>
+        <div class="kpi-sub" data-i18n="kpiOutSub">未收回不可再借</div>
+      </div>
+      <div class="panel kpi-card" data-kpi="overdue">
+        <div class="kpi-ring">
+          <svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="40" /><circle class="ring-fg red" cx="50" cy="50" r="40" id="ring-overdue" /></svg>
+          <div class="kpi-num" id="kpi-overdue">--</div>
+        </div>
+        <div class="kpi-label" data-i18n="kpiOverdue">约定日已过</div>
+        <div class="kpi-sub" data-i18n="kpiOverdueSub">到期不等于已归还</div>
+      </div>
+      <div class="panel kpi-card" data-kpi="today">
+        <div class="kpi-ring">
+          <svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="40" /><circle class="ring-fg blue" cx="50" cy="50" r="40" id="ring-today" /></svg>
+          <div class="kpi-num" id="kpi-today">--</div>
+        </div>
+        <div class="kpi-label" data-i18n="kpiToday">当日办理笔数</div>
+        <div class="kpi-sub" id="kpi-today-sub">借出 0 · 点收 0</div>
+      </div>
+    </section>
+
+    <!-- 主工作区 -->
+    <section class="work-row">
+      <!-- AI 整理 -->
+      <div class="panel panel-ai">
+        <div class="panel-head">
+          <span class="panel-index">01</span>
+          <h2 data-i18n="panelAi">自然语言整理 · 老师核对</h2>
+          <span class="panel-tag" data-i18n="panelAiTag">先整理 → 再核对 → 后办理</span>
+        </div>
+        <div class="ai-body">
+          <label class="field-label" for="ai-input" data-i18n="aiLabel">把同学的话或值班线索粘贴给助手</label>
+          <textarea id="ai-input" rows="3" placeholder="例：黄博远想借 ESP32，DK-06，串口联调，下周一送回" data-i18n-ph="aiInputPh"></textarea>
+          <div class="ai-actions">
+            <button class="btn btn-primary" id="btn-parse" data-i18n="btnParse">整理草稿</button>
+            <button class="btn btn-ghost" id="btn-sample" data-i18n="btnSample">填入示例</button>
+            <span class="hint" id="ai-hint" data-i18n="aiHint">整理只生成草稿，不会自动改账</span>
+          </div>
+          <div id="ai-result" class="ai-result hidden"></div>
+        </div>
+      </div>
+
+      <!-- 快捷办理 -->
+      <div class="panel panel-quick">
+        <div class="panel-head">
+          <span class="panel-index">02</span>
+          <h2 data-i18n="panelQuick">快捷办理</h2>
+          <span class="panel-tag" data-i18n="panelQuickTag">单件签认</span>
+        </div>
+        <div class="quick-tabs">
+          <button class="tab active" data-action="checkout" data-i18n="tabCheckout">借出登记</button>
+          <button class="tab" data-action="checkin" data-i18n="tabCheckin">点收归还</button>
+        </div>
+        <form id="quick-form" class="quick-form">
+          <div class="form-row">
+            <label><span data-i18n="thAsset">资产编号</span> <span class="req">*</span>
+              <select id="q-asset" required></select>
+            </label>
+          </div>
+          <div class="form-row two-col" id="q-borrower-wrap">
+            <label><span data-i18n="labelBorrower">借用人（化名）</span> <span class="req">*</span>
+              <input id="q-borrower" placeholder="如：林婉晴" data-i18n-ph="borrowerPh" autocomplete="off" />
+            </label>
+            <label data-i18n="labelDue">约定归还日
+              <input id="q-due" type="date" />
+            </label>
+          </div>
+          <div class="form-row two-col" id="q-purpose-wrap">
+            <label data-i18n="labelPurpose">用途
+              <input id="q-purpose" placeholder="如：串口调试" data-i18n-ph="purposePh" autocomplete="off" />
+            </label>
+            <label><span data-i18n="labelTeacher">经手老师</span> <span class="req">*</span>
+              <select id="q-teacher"></select>
+            </label>
+          </div>
+          <div class="form-row two-col" id="q-checkin-teacher-wrap" style="display:none">
+            <label><span data-i18n="labelCheckinTeacher">点收老师</span> <span class="req">*</span>
+              <select id="q-checkin-teacher"></select>
+            </label>
+            <label data-i18n="labelCheckinAt">点收时间
+              <input id="q-at" type="datetime-local" />
+            </label>
+          </div>
+          <div class="form-row" id="q-checkout-at-wrap" style="display:none">
+            <label data-i18n="labelCheckoutAt">借出签认时间
+              <input id="q-checkout-at" type="datetime-local" />
+            </label>
+          </div>
+          <div class="quick-status" id="quick-status"></div>
+          <button class="btn btn-primary btn-block" id="btn-quick-submit" type="submit" data-i18n="btnQuickSubmit">确认交付并借出</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 设备矩阵 -->
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-index">03</span>
+        <h2 data-i18n="panelDevices">设备矩阵</h2>
+        <div class="legend">
+          <span><i class="swatch in-stock"></i><span data-i18n="legendIn">在柜</span></span>
+          <span><i class="swatch out"></i><span data-i18n="legendOut">在外</span></span>
+          <span><i class="swatch overdue"></i><span data-i18n="legendOverdue">逾期</span></span>
+        </div>
+        <input class="search mini" id="device-filter" placeholder="筛选编号 / 型号 / 借用人" data-i18n-ph="deviceFilterPh" />
+      </div>
+      <div class="device-grid" id="device-grid"></div>
+    </section>
+
+    <!-- 登记流水 -->
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-index">04</span>
+        <h2 data-i18n="panelRecords">登记簿流水</h2>
+        <select class="mini-select" id="record-state">
+          <option value="" data-i18n="stateAll">全部状态</option>
+          <option value="active" data-i18n="legendOut">在外</option>
+          <option value="overdue" data-i18n="stateOverdue">已逾期</option>
+          <option value="returned" data-i18n="stateReturned">已点收</option>
+        </select>
+        <input class="search" id="record-q" placeholder="搜索编号 / 借用人 / 用途 / 页码行号" data-i18n-ph="recordQPh" />
+      </div>
+      <div class="table-wrap">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th data-i18n="thRef">页码行号</th><th data-i18n="thAsset">资产编号</th><th data-i18n="thDevice">设备 / 型号</th><th data-i18n="thBorrower">借用人</th>
+              <th data-i18n="thPurpose">用途</th><th data-i18n="thCheckoutAt">借出签认</th><th data-i18n="thDue">约定归还</th><th data-i18n="thCheckinAt">点收签认</th>
+              <th data-i18n="thStatus">状态</th><th data-i18n="thOp">操作</th>
+            </tr>
+          </thead>
+          <tbody id="records-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 值班线索 -->
+    <details class="panel clues-panel">
+      <summary><span class="panel-index">05</span> <span data-i18n="cluesTitle">值班线索（只读 · 不单独改账）</span></summary>
+      <div class="clues-grid">
+        <div><h3 data-i18n="clueNote">交班便笺</h3><pre id="clue-note"></pre></div>
+        <div><h3 data-i18n="clueChat">实训室群聊节选</h3><pre id="clue-chat"></pre></div>
+      </div>
+    </details>
+  </div>
+
+  <!-- 设备详情 / 更正弹窗 -->
+  <div class="modal hidden" id="modal">
+    <div class="modal-card panel">
+      <div class="modal-head">
+        <h2 id="modal-title" data-i18n="modalTitle">设备详情</h2>
+        <button class="btn btn-ghost btn-sm" id="modal-close" data-i18n="btnClose">关闭</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 系统设置面板（小齿轮） -->
+  <div class="modal hidden" id="settings-modal">
+    <div class="modal-card panel settings-card">
+      <div class="modal-head">
+        <h2 data-i18n="settingsTitle">⚙ 系统设置</h2>
+        <button class="btn btn-ghost btn-sm" id="settings-close" data-i18n="btnClose">关闭</button>
+      </div>
+      <div class="settings-body">
+        <section class="setting-group">
+          <h3 data-i18n="setTheme">外观主题</h3>
+          <div class="theme-grid" id="theme-grid"></div>
+        </section>
+        <section class="setting-group">
+          <h3 data-i18n="setLang">界面语言</h3>
+          <div class="choice-row" id="lang-row"></div>
+        </section>
+        <section class="setting-group">
+          <h3 data-i18n="setCursor">鼠标皮肤</h3>
+          <div class="cursor-pack-grid" id="cursor-pack-grid"></div>
+          <div class="setting-subrow">
+            <span data-i18n="setCursorSize">光标大小</span>
+            <div class="choice-row compact" id="cursor-size-row"></div>
+          </div>
+          <div class="setting-subrow">
+            <span data-i18n="cursorPreview">当前指针预览</span>
+            <div class="cursor-preview" id="cursor-preview"><span id="cursor-preview-label">大肥鱼 · 64px</span></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="cursor-gallery-btn" data-i18n="cursorGalleryBtn">🔍 查看全部光标状态</button>
+          </div>
+        </section>
+        <section class="setting-group">
+          <h3 data-i18n="setCompanion">右上角角色</h3>
+          <div class="setting-subrow">
+            <span data-i18n="setCharSize">角色大小</span>
+            <div class="choice-row compact" id="char-size-row"></div>
+          </div>
+          <div class="setting-toggles" id="companion-toggles"></div>
+        </section>
+        <section class="setting-group">
+          <h3 data-i18n="setExtra">实用选项</h3>
+          <div class="setting-toggles" id="extra-toggles"></div>
+        </section>
+        <div class="settings-footer">
+          <button class="btn btn-ghost btn-sm" id="settings-reset" data-i18n="setReset">↺ 恢复默认设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 当前鼠标皮肤的全部光标状态预览 -->
+  <div class="modal hidden" id="cursor-gallery-modal">
+    <div class="modal-card panel gallery-card">
+      <div class="modal-head">
+        <h2 id="cursor-gallery-title" data-i18n="cursorGalleryTitle">鼠标皮肤 · 全部光标状态</h2>
+        <button class="btn btn-ghost btn-sm" id="cursor-gallery-close" data-i18n="btnClose">关闭</button>
+      </div>
+      <div class="gallery-body">
+        <div class="gallery-hint" id="cursor-gallery-hint"></div>
+        <div class="cursor-gallery-grid" id="cursor-gallery-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toasts"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
