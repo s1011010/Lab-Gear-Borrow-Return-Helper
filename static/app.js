@@ -4,15 +4,35 @@ const state = {
   overview: null, devices: [], records: [], modelMode: 'offline_stub',
   teachers: [], quickAction: 'checkout', draft: null,
 };
+const PROFILE_KEY = 'duty_profile_v1';
+let PROFILE = { name: '', avatar: null };
+try {
+  const savedProfile = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+  if (savedProfile && typeof savedProfile === 'object') {
+    PROFILE = {
+      name: typeof savedProfile.name === 'string' ? savedProfile.name : '',
+      avatar: savedProfile.avatar && typeof savedProfile.avatar === 'object' ? savedProfile.avatar : null,
+    };
+  }
+} catch (e) { PROFILE = { name: '', avatar: null }; }
 
-/* ---------- 国际化词典（界面语言，业务台账数据保持原文） ---------- */
+/* ---------- 国际化词典（界面语言，业务台账原文保持不变） ---------- */
 const I18N = {
   zh: {
-    appTitle: '信通实训室 · 设备借还助手', handoverAt: '接班时点', asOf: '核对基准',
+    appTitle: '信通实训室 · 设备借还助手', appTitleShort: '信通实训室',
+    appSubShort: '设备借还助手', brandSub: '设备借还助手 · V1.1R',
+    brandEditTip: '点击修改名称与头像', whaleTip: '左键互动 · 右键菜单（更换皮肤 / 大小 / 移动固定 / 隐藏）',
+    restoreTip: '显示值班助手（Alt+W）', restoreBtn: '显示助手',
+    handoverAt: '接班时点', asOf: '核对基准', asOfHandover: '接班时点 2026-12-18',
+    asOfToday: '今天', initializing: '初始化中',
     modelOnline: '课程大模型已接入', modelOffline: '离线替身 · 真实模型未验证',
+    navOverview: '数据总览', navAi: 'AI 整理', navSettings: '系统设置',
+    navMaster: '基础资料维护', navFoot: '值班终端 · ONLINE', topSub: '实时设备借还状态看板',
+    dashDeviceState: '设备状态统计', dashFlow: '借还流转', dashRatio: '台账占比',
+    dashModelDist: '各型号设备分布', dashHistory: '各型号借还次数', dashKeyMetrics: '关键指标',
     panelAi: '自然语言整理 · 老师核对', panelAiTag: '先整理 → 再核对 → 后办理',
-    aiLabel: '把同学的话或值班线索粘贴给助手', btnParse: '整理草稿', btnSample: '填入示例',
-    aiHint: '整理只生成草稿，不会自动改账',
+    aiLabel: '把同学的话或交班内容粘贴给助手', btnParse: '整理草稿', btnSample: '填入示例',
+    aiHint: '整理只生成草稿，不会自动改账', parsing: '整理中…',
     panelQuick: '快捷办理', panelQuickTag: '单件签认', tabCheckout: '借出登记', tabCheckin: '点收归还',
     btnQuickSubmit: '确认交付并借出', btnQuickCheckin: '确认点收并归还',
     panelDevices: '设备矩阵', panelRecords: '登记簿流水',
@@ -21,11 +41,29 @@ const I18N = {
     thRef: '页码行号', thAsset: '资产编号', thDevice: '设备 / 型号', thBorrower: '借用人',
     thPurpose: '用途', thCheckoutAt: '借出签认', thDue: '约定归还', thCheckinAt: '点收签认',
     thStatus: '状态', thOp: '操作',
-    cluesTitle: '值班线索（只读 · 不单独改账）', clueNote: '交班便笺', clueChat: '实训室群聊节选',
-    modalTitle: '设备详情', btnClose: '关闭', restoreBtn: '显示助手',
+    quickStatusHeld: (a, b) => `${a} 由 ${b} 持有且尚未点收，不能再次借出`,
+    quickStatusAvail: (a, loc) => `${a} 当前在柜，可办理借出（归位：${loc}）`,
+    quickStatusNone: (a) => `${a} 没有未点收记录，无需点收`,
+    quickStatusOut: (a, b, ref, due) => `${a} 在外：${b} / ${ref} / 约定 ${due}`,
     labelBorrower: '借用人（化名）', labelDue: '约定归还日', labelPurpose: '用途',
     labelTeacher: '经手老师', labelCheckinTeacher: '点收老师', labelCheckinAt: '点收时间',
     labelCheckoutAt: '借出签认时间',
+    aiInputPh: '例：黄博远想借 ESP32，DK-06，串口联调，下周一送回',
+    borrowerPh: '如：林婉晴', purposePh: '如：串口调试',
+    deviceFilterPh: '筛选编号 / 型号 / 借用人', recordQPh: '搜索编号 / 借用人 / 用途 / 页码行号',
+    draftOk: '依据充分 · 待老师核对', draftReview: '需核对补充 · 未改账', draftFailed: '整理失败 · 未改账',
+    sourceModel: '课程大模型', sourceStub: '离线替身',
+    intentCheckout: '借出', intentCheckin: '点收归还', intentQuery: '查询', intentUnknown: '未识别',
+    evidenceLabel: '原文依据：', candidatesLabel: '候选编号：', draftIntent: '办理意图',
+    draftAsset: '资产编号（按实物贴纸）', draftSelect: '请选择', draftConfirm: '核对无误，确认办理',
+    draftClear: '清空草稿', detectedIntent: '识别意图：',
+    modalTitle: '设备详情', btnClose: '关闭',
+    kvAssetLoc: '资产编号 / 归位位置', kvCurrentState: '当前状态',
+    kvCheckoutDue: '借出签认 / 约定归还', kvHistoryCount: '累计登记', entryUnit: '笔',
+    editTitlePrefix: '核对更正', kvDevice: '设备', editBorrower: '借用人（化名）',
+    editPurpose: '用途', editDue: '约定归还日', editCheckoutAt: '借出签认时间',
+    editCheckinAt: '点收签认时间（留空=未点收）', editCheckinTeacher: '点收老师',
+    editSave: '保存更正（留痕）', editCancel: '取消',
     compMenuHead: '值班助手 · 组件菜单', menuSkin: '🎨 更换皮肤', menuSize: '📐 显示大小',
     menuHide: '🙈 隐藏组件', menuCursor: '🖱️ 鼠标皮肤',
     menuBubble: '💬 气泡提示', menuReset: '↺ 恢复默认皮肤',
@@ -38,27 +76,76 @@ const I18N = {
     menuFixed: '📌 固定位置', menuResetPos: '↩ 回到右上角',
     settingsTitle: '⚙ 系统设置', setTheme: '外观主题', setLang: '界面语言',
     setCursor: '鼠标皮肤', setCursorSize: '光标大小', cursorPreview: '当前指针预览', setCompanion: '右上角角色',
+    setCursorFx: '特效开关', optCursorFx: '动态鼠标特效', optDragFx: '拖曳特效',
+    toastCursorFxOn: '已开启动态鼠标特效', toastCursorFxOff: '已关闭动态特效，使用静态光标',
+    toastDragFxOn: '已开启拖曳特效', toastDragFxOff: '已关闭拖曳特效',
     setCharSize: '角色大小', setExtra: '实用选项', setReset: '↺ 恢复默认设置',
     optAnimations: '角色动作特效', optBubble: '气泡提示',
     optCursor: '鼠标皮肤', optMovable: '角色可拖动', optCompact: '紧凑布局',
-    optClues: '显示值班线索', optReducedMotion: '减少动效（护眼）',
+    optReducedMotion: '减少动效（护眼）',
+    langZh: '简体中文', langHant: '繁體中文', langEn: 'English',
     kpiTotal: '台账设备总数', kpiTotalSub: '按资产编号认实物',
     kpiOut: '当前在外（未点收）', kpiOutSub: '未收回不可再借',
     kpiOverdue: '约定日已过', kpiOverdueSub: '到期不等于已归还', kpiToday: '当日办理笔数',
-    aiInputPh: '例：黄博远想借 ESP32，DK-06，串口联调，下周一送回',
-    borrowerPh: '如：林婉晴', purposePh: '如：串口调试',
-    deviceFilterPh: '筛选编号 / 型号 / 借用人', recordQPh: '搜索编号 / 借用人 / 用途 / 页码行号',
     todaySub: (a, b) => `借出 ${a} · 点收 ${b}`,
     times: (n) => `${n} 次`,
     edit: '更正', noRecords: '无匹配记录', unknown: '未知', notCheckedIn: '未点收',
-    unknownDue: '归期未知',
+    unknownDue: '归期未知', checkedInByTeacher: '已由老师点收',
+    last7Out: '近 7 天借出', last7In: '近 7 天点收',
+    gTotal: '台账设备总数', gInStock: '当前在柜', gOut: '当前在外',
+    gOverdue: '约定日已过', gRecords: '登记流水', gToday: '当日办理',
+    gInStockSub: '按资产编号认实物可借', gRecordsSub: '累计签认登记',
+    lgIn: '在柜', lgOut: '在外', lgOverdue: '逾期', lgReturned: '已点收',
+    lgCheckouts: '借出登记', lgModels: '设备型号',
+    gaugeOut: '在外率', gaugeIn: '在柜率', gaugeOnTime: '按期点收率',
+    gaugeOutSub: '台在外', gaugeInSub: '台在柜', gaugeOnTimeSub: '笔按期点收',
+    gaugeHint: '按期 = 点收不晚于约定日',
+    masterTitle: '基础资料维护', masterTag: '新增设备与经手老师 · 即时生效',
+    masterIntro: '设备台账与经手老师名录原先只能读取起始资料；在这里新增后，会立即出现在设备矩阵、快捷办理与 AI 整理核对草稿中，并写入审计日志。',
+    btnAddDevice: '＋ 新增设备', masterAddDevice: '新增设备到设备矩阵',
+    mModel: '型号 / 套件标识', mLocation: '归位位置',
+    mAssetPh: '如：DK-09',
+    mNamePh: '如：ESP32 开发板', mLocationPh: '如：A 柜 2 层',
+    mSubmitDevice: '✓ 添加到设备矩阵', masterTeachers: '经手老师名录',
+    mTeacherPh: '输入老师姓名', mSubmitTeacher: '＋ 添加老师',
+    masterTeacherTip: '添加后可直接用于借出、点收签认与 AI 草稿核对；已有签认记录的老师不能移除。',
+    masterRefData: '现有型号 / 归位位置参考',
+    masterDeviceCount: (n) => `当前台账共 ${n} 台设备，最近新增：`,
+    mDelete: '移除', mNoCustom: '暂无新增设备',
+    profileTitle: '✎ 编辑名称与头像', profileNameLabel: '显示名称',
+    profileNamePh: '输入实验室或终端名称', profileHint: '修改后立即显示在左上角，并随本地设置保存。',
+    profileAvatarLabel: '选择头像', profileUpload: '🖼 上传自定义图片',
+    profileReset: '↺ 恢复默认', profileSave: '✓ 保存资料',
+    profileSaved: '资料已保存', profileResetDone: '已恢复默认名称与头像',
+    toastParseEmpty: '请先输入需要整理的话', toastConfirmAsset: '请先确认资产编号（按实物贴纸）',
+    toastConfirmTeacher: '请填写经手老师', toastConfirmBorrower: '请填写借用人（化名）',
+    toastCorrectionSaved: '更正已保存并写入审计日志',
+    toastDeviceRemoved: '已移除设备：', toastTeacherRemoved: '已移除老师：',
+    toastDeviceAdded: '已添加到设备矩阵：', toastTeacherAdded: '已添加经手老师：',
+    toastCheckedOut: '借出', toastCheckedIn: '点收', toastSaved: '已登记：', toastSigned: '已签认：',
+    toastBubbleOn: '气泡提示已开启，点我试试～',
+    toastCursorOn: '已启用鼠标皮肤', toastCursorOff: '已关闭鼠标皮肤，恢复系统指针',
+    toastCursorSwitched: '鼠标皮肤已切换：', toastSettingFailed: '设置失败：',
+    toastSettingsReset: '已恢复默认设置', toastResetFailed: '恢复默认失败：',
+    toastActionFailed: '操作失败：', toastBackCorner: '已回到右上角',
+    toastSkinReset: '已恢复默认皮肤：DeepSeek / 大肥鱼', toastLoadFailed: '加载失败：',
+    toastRequestFailed: (n) => `请求失败（${n}）`,
   },
   hant: {
-    appTitle: '信通實訓室 · 設備借還助手', handoverAt: '接班時點', asOf: '核對基準',
+    appTitle: '信通實訓室 · 設備借還助手', appTitleShort: '信通實訓室',
+    appSubShort: '設備借還助手', brandSub: '設備借還助手 · V1.1R',
+    brandEditTip: '點擊修改名稱與頭像', whaleTip: '左鍵互動 · 右鍵選單（更換皮膚 / 大小 / 移動固定 / 隱藏）',
+    restoreTip: '顯示值班助手（Alt+W）', restoreBtn: '顯示助手',
+    handoverAt: '接班時點', asOf: '核對基準', asOfHandover: '接班時點 2026-12-18',
+    asOfToday: '今天', initializing: '初始化中',
     modelOnline: '課程大模型已接入', modelOffline: '離線替身 · 真實模型未驗證',
+    navOverview: '數據總覽', navAi: 'AI 整理', navSettings: '系統設定',
+    navMaster: '基礎資料維護', navFoot: '值班終端 · ONLINE', topSub: '即時設備借還狀態看板',
+    dashDeviceState: '設備狀態統計', dashFlow: '借還流轉', dashRatio: '臺賬佔比',
+    dashModelDist: '各型號設備分佈', dashHistory: '各型號借還次數', dashKeyMetrics: '關鍵指標',
     panelAi: '自然語言整理 · 老師核對', panelAiTag: '先整理 → 再核對 → 後辦理',
-    aiLabel: '把同學的話或值班線索貼給助手', btnParse: '整理草稿', btnSample: '填入示例',
-    aiHint: '整理只生成草稿，不會自動改賬',
+    aiLabel: '把同學的話或交班內容貼給助手', btnParse: '整理草稿', btnSample: '填入示例',
+    aiHint: '整理只生成草稿，不會自動改賬', parsing: '整理中…',
     panelQuick: '快捷辦理', panelQuickTag: '單件簽認', tabCheckout: '借出登記', tabCheckin: '點收歸還',
     btnQuickSubmit: '確認交付並借出', btnQuickCheckin: '確認點收並歸還',
     panelDevices: '設備矩陣', panelRecords: '登記簿流水',
@@ -67,11 +154,29 @@ const I18N = {
     thRef: '頁碼行號', thAsset: '資產編號', thDevice: '設備 / 型號', thBorrower: '借用人',
     thPurpose: '用途', thCheckoutAt: '借出簽認', thDue: '約定歸還', thCheckinAt: '點收簽認',
     thStatus: '狀態', thOp: '操作',
-    cluesTitle: '值班線索（只讀 · 不單獨改賬）', clueNote: '交班便箋', clueChat: '實訓室群聊節選',
-    modalTitle: '設備詳情', btnClose: '關閉', restoreBtn: '顯示助手',
+    quickStatusHeld: (a, b) => `${a} 由 ${b} 持有且尚未點收，不能再次借出`,
+    quickStatusAvail: (a, loc) => `${a} 目前在櫃，可辦理借出（歸位：${loc}）`,
+    quickStatusNone: (a) => `${a} 沒有未點收記錄，無需點收`,
+    quickStatusOut: (a, b, ref, due) => `${a} 在外：${b} / ${ref} / 約定 ${due}`,
     labelBorrower: '借用人（化名）', labelDue: '約定歸還日', labelPurpose: '用途',
     labelTeacher: '經手老師', labelCheckinTeacher: '點收老師', labelCheckinAt: '點收時間',
     labelCheckoutAt: '借出簽認時間',
+    aiInputPh: '例：黃博遠想借 ESP32，DK-06，串口聯調，下週一送回',
+    borrowerPh: '如：林婉晴', purposePh: '如：串口調試',
+    deviceFilterPh: '篩選編號 / 型號 / 借用人', recordQPh: '搜尋編號 / 借用人 / 用途 / 頁碼行號',
+    draftOk: '依據充分 · 待老師核對', draftReview: '需核對補充 · 未改賬', draftFailed: '整理失敗 · 未改賬',
+    sourceModel: '課程大模型', sourceStub: '離線替身',
+    intentCheckout: '借出', intentCheckin: '點收歸還', intentQuery: '查詢', intentUnknown: '未識別',
+    evidenceLabel: '原文依據：', candidatesLabel: '候選編號：', draftIntent: '辦理意圖',
+    draftAsset: '資產編號（按實物貼紙）', draftSelect: '請選擇', draftConfirm: '核對無誤，確認辦理',
+    draftClear: '清空草稿', detectedIntent: '識別意圖：',
+    modalTitle: '設備詳情', btnClose: '關閉',
+    kvAssetLoc: '資產編號 / 歸位位置', kvCurrentState: '當前狀態',
+    kvCheckoutDue: '借出簽認 / 約定歸還', kvHistoryCount: '累計登記', entryUnit: '筆',
+    editTitlePrefix: '核對更正', kvDevice: '設備', editBorrower: '借用人（化名）',
+    editPurpose: '用途', editDue: '約定歸還日', editCheckoutAt: '借出簽認時間',
+    editCheckinAt: '點收簽認時間（留空=未點收）', editCheckinTeacher: '點收老師',
+    editSave: '儲存更正（留痕）', editCancel: '取消',
     compMenuHead: '值班助手 · 組件選單', menuSkin: '🎨 更換皮膚', menuSize: '📐 顯示大小',
     menuHide: '🙈 隱藏組件', menuCursor: '🖱️ 滑鼠皮膚',
     menuBubble: '💬 氣泡提示', menuReset: '↺ 恢復預設皮膚',
@@ -84,27 +189,77 @@ const I18N = {
     menuFixed: '📌 固定位置', menuResetPos: '↩ 回到右上角',
     settingsTitle: '⚙ 系統設定', setTheme: '外觀主題', setLang: '介面語言',
     setCursor: '滑鼠皮膚', setCursorSize: '游標大小', cursorPreview: '目前指標預覽', setCompanion: '右上角角色',
+    setCursorFx: '特效開關', optCursorFx: '動態滑鼠特效', optDragFx: '拖曳特效',
+    toastCursorFxOn: '已開啟動態滑鼠特效', toastCursorFxOff: '已關閉動態特效，使用靜態游標',
+    toastDragFxOn: '已開啟拖曳特效', toastDragFxOff: '已關閉拖曳特效',
     setCharSize: '角色大小', setExtra: '實用選項', setReset: '↺ 恢復預設設定',
     optAnimations: '角色動作特效', optBubble: '氣泡提示',
     optCursor: '滑鼠皮膚', optMovable: '角色可拖曳', optCompact: '緊湊版面',
-    optClues: '顯示值班線索', optReducedMotion: '減少動效（護眼）',
+    optReducedMotion: '減少動效（護眼）',
+    langZh: '簡體中文', langHant: '繁體中文', langEn: 'English',
     kpiTotal: '臺賬設備總數', kpiTotalSub: '按資產編號認實物',
     kpiOut: '目前在外（未點收）', kpiOutSub: '未收回不可再借',
     kpiOverdue: '約定日已過', kpiOverdueSub: '到期不等於已歸還', kpiToday: '當日辦理筆數',
-    aiInputPh: '例：黃博遠想借 ESP32，DK-06，串口聯調，下週一送回',
-    borrowerPh: '如：林婉晴', purposePh: '如：串口調試',
-    deviceFilterPh: '篩選編號 / 型號 / 借用人', recordQPh: '搜尋編號 / 借用人 / 用途 / 頁碼行號',
     todaySub: (a, b) => `借出 ${a} · 點收 ${b}`,
     times: (n) => `${n} 次`,
     edit: '更正', noRecords: '無匹配記錄', unknown: '未知', notCheckedIn: '未點收',
-    unknownDue: '歸期未知',
+    unknownDue: '歸期未知', checkedInByTeacher: '已由老師點收',
+    last7Out: '近 7 天借出', last7In: '近 7 天點收',
+    gTotal: '臺賬設備總數', gInStock: '目前在櫃', gOut: '目前在外',
+    gOverdue: '約定日已過', gRecords: '登記流水', gToday: '當日辦理',
+    gInStockSub: '按資產編號認實物可借', gRecordsSub: '累計簽認登記',
+    lgIn: '在櫃', lgOut: '在外', lgOverdue: '逾期', lgReturned: '已點收',
+    lgCheckouts: '借出登記', lgModels: '設備型號',
+    gaugeOut: '在外率', gaugeIn: '在櫃率', gaugeOnTime: '按期點收率',
+    gaugeOutSub: '臺在外', gaugeInSub: '臺在櫃', gaugeOnTimeSub: '筆按期點收',
+    gaugeHint: '按期 = 點收不晚於約定日',
+    masterTitle: '基礎資料維護', masterTag: '新增設備與經手老師 · 即時生效',
+    masterIntro: '設備臺賬與經手老師名錄原先只能讀取起始資料；在這裡新增後，會立即出現在設備矩陣、快捷辦理與 AI 整理核對草稿中，並寫入審計日誌。',
+    btnAddDevice: '＋ 新增設備', masterAddDevice: '新增設備到設備矩陣',
+    mModel: '型號 / 套件標識', mLocation: '歸位位置',
+    mAssetPh: '如：DK-09',
+    mNamePh: '如：ESP32 開發板', mLocationPh: '如：A 櫃 2 層',
+    mSubmitDevice: '✓ 新增到設備矩陣', masterTeachers: '經手老師名錄',
+    mTeacherPh: '輸入老師姓名', mSubmitTeacher: '＋ 新增老師',
+    masterTeacherTip: '新增後可直接用於借出、點收簽認與 AI 草稿核對；已有簽認記錄的老師不能移除。',
+    masterRefData: '現有型號 / 歸位位置參考',
+    masterDeviceCount: (n) => `當前臺賬共 ${n} 臺設備，最近新增：`,
+    mDelete: '移除', mNoCustom: '暫無新增設備',
+    profileTitle: '✎ 編輯名稱與頭像', profileNameLabel: '顯示名稱',
+    profileNamePh: '輸入實驗室或終端名稱', profileHint: '修改後立即顯示在左上角，並隨本地設定儲存。',
+    profileAvatarLabel: '選擇頭像', profileUpload: '🖼 上傳自訂圖片',
+    profileReset: '↺ 恢復預設', profileSave: '✓ 儲存資料',
+    profileSaved: '資料已儲存', profileResetDone: '已恢復預設名稱與頭像',
+    toastParseEmpty: '請先輸入需要整理的話', toastConfirmAsset: '請先確認資產編號（按實物貼紙）',
+    toastConfirmTeacher: '請填寫經手老師', toastConfirmBorrower: '請填寫借用人（化名）',
+    toastCorrectionSaved: '更正已儲存並寫入審計日誌',
+    toastDeviceRemoved: '已移除設備：', toastTeacherRemoved: '已移除老師：',
+    toastDeviceAdded: '已新增到設備矩陣：', toastTeacherAdded: '已新增經手老師：',
+    toastCheckedOut: '借出', toastCheckedIn: '點收', toastSaved: '已登記：', toastSigned: '已簽認：',
+    toastBubbleOn: '氣泡提示已開啟，點我試試～',
+    toastCursorOn: '已啟用滑鼠皮膚', toastCursorOff: '已關閉滑鼠皮膚，恢復系統游標',
+    toastCursorSwitched: '滑鼠皮膚已切換：', toastSettingFailed: '設定失敗：',
+    toastSettingsReset: '已恢復預設設定', toastResetFailed: '恢復預設失敗：',
+    toastActionFailed: '操作失敗：', toastBackCorner: '已回到右上角',
+    toastSkinReset: '已恢復預設皮膚：DeepSeek / 大肥魚', toastLoadFailed: '載入失敗：',
+    toastRequestFailed: (n) => `請求失敗（${n}）`,
   },
   en: {
-    appTitle: 'Lab Equipment Checkout Assistant', handoverAt: 'Handover', asOf: 'As of',
+    appTitle: 'Lab Equipment Checkout Assistant', appTitleShort: 'XT Lab',
+    appSubShort: 'Equipment Checkout Assistant', brandSub: 'Equipment Assistant · V1.1R',
+    brandEditTip: 'Click to edit name and avatar',
+    whaleTip: 'Left-click to interact · Right-click for skin / size / pin / hide',
+    restoreTip: 'Show assistant (Alt+W)', restoreBtn: 'Show Assistant',
+    handoverAt: 'Handover', asOf: 'As of', asOfHandover: 'Handover 2026-12-18',
+    asOfToday: 'Today', initializing: 'Loading…',
     modelOnline: 'Course LLM connected', modelOffline: 'Offline stub · model unverified',
+    navOverview: 'Dashboard', navAi: 'AI Draft', navSettings: 'Settings',
+    navMaster: 'Master Data', navFoot: 'DUTY TERMINAL · ONLINE', topSub: 'Live equipment checkout board',
+    dashDeviceState: 'Device Status', dashFlow: 'Checkout Flow', dashRatio: 'Ledger Ratio',
+    dashModelDist: 'Devices by Model', dashHistory: 'Transactions by Model', dashKeyMetrics: 'Key Metrics',
     panelAi: 'Natural Language Draft · Teacher Review', panelAiTag: 'Draft → Review → Confirm',
-    aiLabel: 'Paste a student message or duty note', btnParse: 'Parse Draft', btnSample: 'Sample',
-    aiHint: 'Parsing only creates a draft; no ledger changes',
+    aiLabel: 'Paste a student message or handover note', btnParse: 'Parse Draft', btnSample: 'Sample',
+    aiHint: 'Parsing only creates a draft; no ledger changes', parsing: 'Parsing…',
     panelQuick: 'Quick Action', panelQuickTag: 'Per-item sign-off', tabCheckout: 'Check Out', tabCheckin: 'Check In',
     btnQuickSubmit: 'Confirm Checkout', btnQuickCheckin: 'Confirm Check-in',
     panelDevices: 'Device Matrix', panelRecords: 'Ledger Records',
@@ -113,11 +268,29 @@ const I18N = {
     thRef: 'Page / Line', thAsset: 'Asset ID', thDevice: 'Device / Model', thBorrower: 'Borrower',
     thPurpose: 'Purpose', thCheckoutAt: 'Checkout', thDue: 'Due Date', thCheckinAt: 'Check-in',
     thStatus: 'Status', thOp: 'Action',
-    cluesTitle: 'Duty Clues (Read-only)', clueNote: 'Handover Note', clueChat: 'Group Chat',
-    modalTitle: 'Device Details', btnClose: 'Close', restoreBtn: 'Show Assistant',
+    quickStatusHeld: (a, b) => `${a} is held by ${b} and not checked in; cannot check out again`,
+    quickStatusAvail: (a, loc) => `${a} is in cabinet and ready to check out (home: ${loc})`,
+    quickStatusNone: (a) => `${a} has no open record; no check-in needed`,
+    quickStatusOut: (a, b, ref, due) => `${a} is out: ${b} / ${ref} / due ${due}`,
     labelBorrower: 'Borrower (alias)', labelDue: 'Due Date', labelPurpose: 'Purpose',
     labelTeacher: 'Handling Teacher', labelCheckinTeacher: 'Check-in Teacher', labelCheckinAt: 'Check-in Time',
     labelCheckoutAt: 'Checkout Time',
+    aiInputPh: 'e.g. Borrower wants ESP32 DK-06, serial test, returns Monday',
+    borrowerPh: 'e.g. Lin Wanqing', purposePh: 'e.g. Serial debugging',
+    deviceFilterPh: 'Filter ID / model / borrower', recordQPh: 'Search ID / borrower / purpose / ref',
+    draftOk: 'Sufficient evidence · awaiting teacher review', draftReview: 'Needs review · no ledger change',
+    draftFailed: 'Parse failed · no ledger change', sourceModel: 'Course LLM', sourceStub: 'Offline stub',
+    intentCheckout: 'Check out', intentCheckin: 'Check in', intentQuery: 'Query', intentUnknown: 'Unknown',
+    evidenceLabel: 'Verbatim evidence: ', candidatesLabel: 'Candidates: ', draftIntent: 'Intent',
+    draftAsset: 'Asset ID (verify physical tag)', draftSelect: 'Please select',
+    draftConfirm: 'Verified, confirm action', draftClear: 'Clear draft', detectedIntent: 'Detected intent: ',
+    modalTitle: 'Device Details', btnClose: 'Close',
+    kvAssetLoc: 'Asset ID / Home Location', kvCurrentState: 'Current Status',
+    kvCheckoutDue: 'Checkout / Due Date', kvHistoryCount: 'Total Entries', entryUnit: 'entries',
+    editTitlePrefix: 'Review & Correct', kvDevice: 'Device', editBorrower: 'Borrower (alias)',
+    editPurpose: 'Purpose', editDue: 'Due Date', editCheckoutAt: 'Checkout Time',
+    editCheckinAt: 'Check-in Time (blank = not checked in)', editCheckinTeacher: 'Check-in Teacher',
+    editSave: 'Save Correction (audited)', editCancel: 'Cancel',
     compMenuHead: 'Companion · Context Menu', menuSkin: '🎨 Skins', menuSize: '📐 Size',
     menuHide: '🙈 Hide', menuCursor: '🖱️ Cursor Skin',
     menuBubble: '💬 Speech Bubble', menuReset: '↺ Reset Skin',
@@ -130,23 +303,277 @@ const I18N = {
     menuFixed: '📌 Pin Position', menuResetPos: '↩ Back to Corner',
     settingsTitle: '⚙ Settings', setTheme: 'Theme', setLang: 'Language',
     setCursor: 'Cursor Skin', setCursorSize: 'Cursor Size', cursorPreview: 'Live Cursor Preview', setCompanion: 'Companion',
+    setCursorFx: 'Effects', optCursorFx: 'Animated cursor', optDragFx: 'Drag trail',
+    toastCursorFxOn: 'Animated cursor enabled', toastCursorFxOff: 'Animation off, using static cursor',
+    toastDragFxOn: 'Drag trail enabled', toastDragFxOff: 'Drag trail disabled',
     setCharSize: 'Character Size', setExtra: 'More Options', setReset: '↺ Restore Defaults',
-    optAnimations: 'Character animations',
-    optBubble: 'Speech bubble', optCursor: 'Custom cursor', optMovable: 'Draggable character',
-    optCompact: 'Compact layout', optClues: 'Show duty clues', optReducedMotion: 'Reduce motion',
+    optAnimations: 'Character animations', optBubble: 'Speech bubble',
+    optCursor: 'Custom cursor', optMovable: 'Draggable character', optCompact: 'Compact layout',
+    optReducedMotion: 'Reduce motion',
+    langZh: 'Simplified Chinese', langHant: 'Traditional Chinese', langEn: 'English',
     kpiTotal: 'Total Devices', kpiTotalSub: 'Identify by asset tag',
     kpiOut: 'Checked Out (Unreturned)', kpiOutSub: 'Cannot re-lend before check-in',
-    kpiOverdue: 'Past Due', kpiOverdueSub: 'Due date ≠ returned',
-    kpiToday: "Today's Transactions",
-    aiInputPh: 'e.g. Borrower wants ESP32 DK-06, serial test, returns Monday',
-    borrowerPh: 'e.g. Lin Wanqing', purposePh: 'e.g. Serial debugging',
-    deviceFilterPh: 'Filter ID / model / borrower', recordQPh: 'Search ID / borrower / purpose / ref',
+    kpiOverdue: 'Past Due', kpiOverdueSub: 'Due date ≠ returned', kpiToday: "Today's Transactions",
     todaySub: (a, b) => `Out ${a} · In ${b}`,
     times: (n) => `${n}×`,
     edit: 'Edit', noRecords: 'No matching records', unknown: 'Unknown', notCheckedIn: 'Not checked in',
-    unknownDue: 'No due date',
+    unknownDue: 'No due date', checkedInByTeacher: 'Checked in by teacher',
+    last7Out: 'Last 7d checkouts', last7In: 'Last 7d check-ins',
+    gTotal: 'Total Devices', gInStock: 'In Cabinet', gOut: 'Checked Out',
+    gOverdue: 'Past Due', gRecords: 'Ledger Records', gToday: "Today's Actions",
+    gInStockSub: 'Identified by asset tag', gRecordsSub: 'Signed ledger entries',
+    lgIn: 'In Cabinet', lgOut: 'Checked Out', lgOverdue: 'Overdue', lgReturned: 'Returned',
+    lgCheckouts: 'Checkouts', lgModels: 'Models',
+    gaugeOut: 'Checked Out Rate', gaugeIn: 'In Cabinet Rate', gaugeOnTime: 'On-time Return Rate',
+    gaugeOutSub: 'units out', gaugeInSub: 'units in', gaugeOnTimeSub: 'on-time returns',
+    gaugeHint: 'On-time = check-in not later than due date',
+    masterTitle: 'Master Data Maintenance', masterTag: 'Add devices & teachers · instant',
+    masterIntro: 'The device inventory and teacher list were read-only at startup. Items added here appear immediately in the Device Matrix, Quick Action and AI draft review, and are recorded in the audit log.',
+    btnAddDevice: '＋ Add Device', masterAddDevice: 'Add a Device to the Matrix',
+    mModel: 'Model / Kit ID', mLocation: 'Home Location',
+    mAssetPh: 'e.g. DK-09',
+    mNamePh: 'e.g. ESP32 Dev Board', mLocationPh: 'e.g. Cabinet A, Shelf 2',
+    mSubmitDevice: '✓ Add to Device Matrix', masterTeachers: 'Handling Teachers',
+    mTeacherPh: 'Teacher name', mSubmitTeacher: '＋ Add Teacher',
+    masterTeacherTip: 'New teachers are available for checkout, check-in and AI draft review. Teachers with signed records cannot be removed.',
+    masterRefData: 'Existing Models / Locations',
+    masterDeviceCount: (n) => `${n} devices in inventory, recently added:`,
+    mDelete: 'Remove', mNoCustom: 'No newly added devices',
+    profileTitle: '✎ Edit Name & Avatar', profileNameLabel: 'Display Name',
+    profileNamePh: 'Enter lab or terminal name', profileHint: 'Changes appear in the top-left corner immediately and are saved locally.',
+    profileAvatarLabel: 'Choose Avatar', profileUpload: '🖼 Upload custom image',
+    profileReset: '↺ Restore default', profileSave: '✓ Save Profile',
+    profileSaved: 'Profile saved', profileResetDone: 'Default name and avatar restored',
+    toastParseEmpty: 'Please paste a message first', toastConfirmAsset: 'Please confirm the asset ID first',
+    toastConfirmTeacher: 'Please select the handling teacher', toastConfirmBorrower: 'Please enter the borrower alias',
+    toastCorrectionSaved: 'Correction saved to audit log',
+    toastDeviceRemoved: 'Device removed: ', toastTeacherRemoved: 'Teacher removed: ',
+    toastDeviceAdded: 'Added to device matrix: ', toastTeacherAdded: 'Teacher added: ',
+    toastCheckedOut: 'Checkout', toastCheckedIn: 'Check-in', toastSaved: ' saved: ', toastSigned: ' confirmed: ',
+    toastBubbleOn: 'Speech bubble is on — click me!',
+    toastCursorOn: 'Cursor skin enabled', toastCursorOff: 'Cursor skin off, using system cursor',
+    toastCursorSwitched: 'Cursor skin switched: ', toastSettingFailed: 'Setting failed: ',
+    toastSettingsReset: 'Settings restored to defaults', toastResetFailed: 'Restore failed: ',
+    toastActionFailed: 'Action failed: ', toastBackCorner: 'Back to the corner',
+    toastSkinReset: 'Default skin restored: DeepSeek', toastLoadFailed: 'Load failed: ',
+    toastRequestFailed: (n) => `Request failed (${n})`,
   },
 };
+
+/* 服务端中文提示的界面语言映射（业务台账原文不翻译） */
+const SERVER_TEXT = {
+  zh: {},
+  hant: [
+    ['离线替身整理完成，请老师核对后办理（真实课程模型尚未验证）。', '離線替身整理完成，請老師核對後辦理（真實課程模型尚未驗證）。'],
+    ['离线替身整理结果需要核对或依据不足，未做任何账目变更（真实课程模型尚未验证）。', '離線替身整理結果需要核對或依據不足，未做任何賬目變更（真實課程模型尚未驗證）。'],
+    ['整理完成，请老师核对后办理。', '整理完成，請老師核對後辦理。'],
+    ['整理结果需要老师核对补充，未做任何账目变更。', '整理結果需要老師核對補充，未做任何賬目變更。'],
+    ['整理依据不足或输出不可信，未做任何账目变更。', '整理依據不足或輸出不可信，未做任何賬目變更。'],
+    ['课程大模型', '課程大模型'], ['离线替身', '離線替身'], ['真实课程模型尚未验证', '真實課程模型尚未驗證'],
+    ['请老师核对后办理', '請老師核對後辦理'], ['请核对', '請核對'],
+    ['整理完成', '整理完成'], ['未做任何账目变更', '未做任何賬目變更'],
+    ['资产编号', '資產編號'], ['不在台账中', '不在臺賬中'], ['不在设备台账中', '不在設備臺賬中'],
+    ['缺少完整资产编号', '缺少完整資產編號'], ['缺少借用人', '缺少借用人'],
+    ['未识别办理意图', '未識別辦理意圖'], ['不能凭型号推断具体编号', '不能憑型號推斷具體編號'],
+    ['候选：', '候選：'], ['不能据此改账', '不能據此改賬'], ['需老师按实物贴纸确认', '需老師按實物貼紙確認'],
+    ['归还需核对贴纸', '歸還需核對貼紙'], ['不能凭口头声明点收', '不能憑口頭聲明點收'],
+    ['请核对实物贴纸', '請核對實物貼紙'], ['格式无效', '格式無效'], ['已清空待核对', '已清空待核對'],
+    ['出现多个姓名候选', '出現多個姓名候選'], ['请核对', '請核對'],
+    ['尚未点收，不能再次借出', '尚未點收，不能再次借出'],
+    ['当前没有未点收的借用记录，无需点收', '目前沒有未點收的借用記錄，無需點收'],
+    ['请填写经手老师，签认才能留痕', '請填寫經手老師，簽認才能留痕'],
+    ['请先确定资产编号（按实物贴纸，不按型号）', '請先確定資產編號（按實物貼紙，不按型號）'],
+  ],
+  en: [
+    ['离线替身整理完成，请老师核对后办理（真实课程模型尚未验证）。', 'Offline stub parsed the draft. Teacher review required before action (course LLM not verified).'],
+    ['离线替身整理结果需要核对或依据不足，未做任何账目变更（真实课程模型尚未验证）。', 'Offline stub needs review or lacks evidence. No ledger changes (course LLM not verified).'],
+    ['整理完成，请老师核对后办理。', 'Draft ready. Teacher review required before action.'],
+    ['整理结果需要老师核对补充，未做任何账目变更。', 'This draft needs teacher review. No ledger changes made.'],
+    ['整理依据不足或输出不可信，未做任何账目变更。', 'Insufficient evidence or untrustworthy output. No ledger changes made.'],
+    ['这是群聊线索或意向询问，不构成实际交付/点收事实，不能据此改账', 'This is a chat clue or inquiry, not proof of an actual handover or return; the ledger was not changed.'],
+    ['缺少完整资产编号：同型号有多台，不能凭型号或位置推断', 'Missing full asset ID: multiple units share a model; do not infer from model or location'],
+    ['缺少完整资产编号：归还同样要对贴纸，不能凭口头或群聊声明点收', 'Missing full asset ID: returns also require the physical tag, not a verbal or chat claim'],
+    ['缺少完整资产编号，需老师按实物贴纸确认', 'Missing full asset ID; teacher must confirm the physical tag'],
+    ['缺少完整资产编号，归还需核对贴纸，不能凭口头声明点收', 'Missing full asset ID; returns require checking the tag, not a verbal claim'],
+    ['缺少完整资产编号', 'Missing full asset ID'],
+    ['缺少借用人（化名）', 'Missing borrower alias'],
+    ['未能识别办理意图，请改用快捷办理或补充说明', 'Action intent not recognized; use Quick Action or add details'],
+    ['未识别办理意图，请补充说明或用快捷办理', 'Action intent not recognized; add details or use Quick Action'],
+    ['只提到型号（', 'Only the model was mentioned ('],
+    ['），同型号有多台，不能凭型号推断具体编号；', '): multiple units share this model; cannot infer a specific asset ID;'],
+    ['候选：', 'Candidates: '],
+    ['原话包含多个资产编号：', 'Multiple asset IDs found in the message: '],
+    ['，请确认办理哪一台', '; confirm which unit to process'],
+    ['不在台账中', 'is not in the inventory'],
+    ['资产编号 ', 'Asset ID '],
+    ['格式无效，已清空待核对', 'is invalid and has been cleared for review'],
+    ['约定归还日 ', 'Due date '],
+    ['格式应为 YYYY-MM-DD HH:MM', 'must use YYYY-MM-DD HH:MM format'],
+    ['格式应为 YYYY-MM-DD', 'must use YYYY-MM-DD format'],
+    ['不是有效日期时间', 'is not a valid date/time'],
+    ['不是有效日期', 'is not a valid date'],
+    ['请填写经手老师，签认才能留痕', 'Select a handling teacher so the sign-off is audited'],
+    ['请先确定资产编号（按实物贴纸，不按型号）', 'Confirm the asset ID from the physical tag, not the model'],
+    ['请填写借用人（化名）', 'Enter the borrower alias'],
+    ['尚未点收，不能再次借出', 'is not checked in yet and cannot be lent again'],
+    ['不在设备台账中', 'is not in the device inventory'],
+    ['当前没有未点收的借用记录，无需点收', 'has no open checkout record; no check-in needed'],
+    ['点收时间不能早于借出时间', 'Check-in time cannot be earlier than checkout time'],
+    ['借用人不能为空', 'Borrower cannot be empty'],
+    ['未找到该笔登记', 'Record not found'],
+    ['未找到该设备', 'Device not found'],
+    ['不允许更正字段：', 'Fields not allowed to edit: '],
+    ['不允许修改字段：', 'Fields not allowed to modify: '],
+    ['更正后会造成同一设备重复在外，请检查点收状态', 'This correction would leave the same device checked out twice; check the check-in status'],
+    ['请填写老师姓名', 'Enter the teacher name'],
+    ['老师姓名不能超过 30 个字', 'Teacher name must be 30 characters or fewer'],
+    ['已在名录中', 'is already in the teacher list'],
+    ['老师不在名录中', 'Teacher not found in the list'],
+    ['已有 ', 'has '],
+    [' 笔签认记录，不能删除', ' signed records and cannot be removed'],
+    [' 笔登记记录，不能删除', ' ledger records and cannot be removed'],
+    ['资产编号需为 2–20 位字母、数字、短横线或下划线', 'Asset ID must be 2–20 letters, digits, hyphens or underscores'],
+    ['请填写设备名称（不超过 40 字）', 'Enter a device name (max 40 characters)'],
+    ['请填写型号或套件标识（不超过 40 字）', 'Enter a model or kit ID (max 40 characters)'],
+    ['请填写归位位置（不超过 40 字）', 'Enter a home location (max 40 characters)'],
+    ['已在设备台账中', 'is already in the device inventory'],
+    ['没有需要修改的内容', 'Nothing to update'],
+    ['不能为空且不超过 40 字', 'cannot be empty and must be 40 characters or fewer'],
+    ['值班资料中的设备台账.csv 或 借用登记簿.csv 缺失', 'Missing device inventory CSV or ledger CSV in duty data'],
+    ['请求体过大', 'Request body too large'],
+    ['请求体不是合法 JSON', 'Request body is not valid JSON'],
+    ['请求体应为 JSON 对象', 'Request body must be a JSON object'],
+    ['禁止访问该路径', 'Access to this path is forbidden'],
+    ['文件不存在', 'File not found'],
+    ['登记编号无效', 'Invalid record ID'],
+    ['接口不存在', 'Endpoint not found'],
+    ['服务内部错误：', 'Internal server error: '],
+  ],
+};
+const ERR_TEXT = {
+  zh: {},
+  hant: {
+    missing_asset: '請先確定資產編號（按實物貼紙，不按型號）',
+    missing_borrower: '請填寫借用人（化名）',
+    missing_teacher: '請填寫經手老師，簽認才能留痕',
+    unknown_asset: '資產編號不在設備臺賬中',
+    already_out: '該設備尚未點收，不能再次借出',
+    not_out: '該設備目前沒有未點收的借用記錄，無需點收',
+    bad_datetime: '時間格式不正確',
+    bad_date: '日期格式不正確',
+    bad_field: '欄位內容不合法',
+    conflict: '更正後會造成同一設備重複在外，請檢查點收狀態',
+    not_found: '未找到對應記錄',
+    teacher_exists: '該老師已在名錄中',
+    teacher_in_use: '該老師已有簽認記錄，不能移除',
+    device_exists: '該資產編號已在設備臺賬中',
+    device_in_use: '該設備已有登記記錄，不能移除',
+  },
+  en: {
+    missing_asset: 'Confirm the asset ID from the physical tag, not the model',
+    missing_borrower: 'Enter the borrower alias',
+    missing_teacher: 'Select a handling teacher so the sign-off is audited',
+    unknown_asset: 'Asset ID is not in the device inventory',
+    already_out: 'Device is not checked in yet and cannot be lent again',
+    not_out: 'Device has no open checkout record; no check-in needed',
+    bad_datetime: 'Invalid date/time format',
+    bad_date: 'Invalid date format',
+    bad_field: 'Invalid field value',
+    conflict: 'Correction would leave the same device checked out twice',
+    not_found: 'Record not found',
+    teacher_exists: 'Teacher is already in the list',
+    teacher_in_use: 'Teacher has signed records and cannot be removed',
+    device_exists: 'Asset ID is already in the device inventory',
+    device_in_use: 'Device has ledger records and cannot be removed',
+    bad_json: 'Request body is not valid JSON',
+    too_large: 'Request body too large',
+    forbidden: 'Access forbidden',
+    bad_id: 'Invalid record ID',
+  },
+};
+function localizeServerText(s) {
+  if (typeof s !== 'string') return s;
+  if (CUR_LANG === 'zh') return s;
+  const rules = SERVER_TEXT[CUR_LANG] || [];
+  let out = s;
+  for (const [from, to] of rules) {
+    if (out.includes(from)) out = out.split(from).join(to);
+  }
+  return out;
+}
+
+/* 台账基础字段（设备类别 / 归位位置 / 用途）的显示语言映射，只影响展示，不改动数据库原文 */
+const DATA_DICT = {
+  hant: [
+    ['开发板', '開發板'], ['数字万用表', '數位萬用表'], ['人形机器人', '人形機器人'],
+    ['模块化机器人', '模組化機器人'], ['温湿度传感器', '溫濕度感測器'],
+    ['超声波传感器', '超音波感測器'], ['光敏传感器', '光感測器'], ['模块', '模組'],
+    ['嵌入式区', '嵌入式區'], ['测量区', '測量區'], ['机器人区', '機器人區'], ['传感器区', '感測器區'],
+    ['串口调试', '串口調試'], ['环境采样', '環境採樣'], ['巡线调参', '巡線調參'],
+    ['量供电电压', '量供電電壓'], ['倒车提醒', '倒車提醒'], ['动作编排', '動作編排'],
+    ['蓝牙控制', '藍牙控制'], ['舞蹈联调', '舞蹈聯調'], ['亮度触发', '亮度觸發'],
+    ['配网', '配網'], ['距离标定', '距離標定'], ['温室记录', '溫室記錄'],
+    ['电池电压实测', '電池電壓實測'], ['机柜测温', '機櫃測溫'], ['迎宾演示', '迎賓演示'],
+    ['搬运演示', '搬運演示'], ['语音唤醒', '語音喚醒'], ['姿态模仿', '姿態模仿'],
+    ['自动夜灯', '自動夜燈'], ['查排线通断', '查排線通斷'], ['避障调试', '避障調試'],
+    ['小车避障', '小車避障'], ['采光对比', '採光對比'], ['定时采样', '定時採樣'],
+    ['手势控制', '手勢控制'], ['迎宾动作联调', '迎賓動作聯調'], ['迎宾动作', '迎賓動作'],
+  ],
+  en: [
+    ['开发板', 'Dev Board'], ['数字万用表', 'Digital Multimeter'], ['人形机器人', 'Humanoid Robot'],
+    ['模块化机器人', 'Modular Robot'], ['温湿度传感器', 'Temp/Humidity Sensor'],
+    ['超声波传感器', 'Ultrasonic Sensor'], ['光敏传感器', 'Light Sensor'], ['模块', 'Module'],
+    ['嵌入式区', 'Embedded Zone'], ['测量区', 'Measurement Zone'],
+    ['机器人区', 'Robot Zone'], ['传感器区', 'Sensor Zone'],
+    ['串口调试', 'Serial debugging'], ['环境采样', 'Environment sampling'],
+    ['巡线调参', 'Line-following tuning'], ['量供电电压', 'Supply voltage check'],
+    ['倒车提醒', 'Reverse alert'], ['动作编排', 'Motion choreography'],
+    ['蓝牙控制', 'Bluetooth control'], ['舞蹈联调', 'Dance integration'],
+    ['亮度触发', 'Brightness trigger'], ['Wi-Fi配网', 'Wi-Fi provisioning'],
+    ['距离标定', 'Distance calibration'], ['温室记录', 'Greenhouse logging'],
+    ['电池电压实测', 'Battery voltage test'], ['机柜测温', 'Cabinet temperature check'],
+    ['迎宾动作联调', 'Reception motion integration'], ['迎宾演示', 'Reception demo'],
+    ['迎宾动作', 'Reception motion'], ['搬运演示', 'Handling demo'],
+    ['语音唤醒', 'Voice wake-up'], ['姿态模仿', 'Pose imitation'],
+    ['自动夜灯', 'Auto night light'], ['查排线通断', 'Cable continuity check'],
+    ['避障调试', 'Obstacle avoidance test'], ['小车避障', 'Car obstacle avoidance'],
+    ['采光对比', 'Light exposure comparison'], ['定时采样', 'Scheduled sampling'],
+    ['手势控制', 'Gesture control'],
+  ],
+};
+/* 角色与光标皮肤名称的显示映射 */
+const NAME_DICT = {
+  hant: [
+    ['大肥鱼', '大肥魚'], ['芙宁娜', '芙寧娜'], ['未来初音', '未來初音'], ['呆呆鲨', '呆呆鯊'],
+    ['双子', '雙子'], ['克洛德', '克洛德'], ['小吉', '小吉'], ['洛可', '洛可'],
+    ['智谱', '智譜'], ['月见', '月見'], ['海螺', '海螺'], ['千问', '千問'],
+    ['小鸟游六花', '小鳥遊六花'], ['初音未来', '初音未來'], ['芙莉莲', '芙莉蓮'],
+    ['流萤', '流螢'], ['赛马娘', '賽馬娘'], ['爱莉希雅', '愛莉希雅'],
+  ],
+  en: [
+    ['DeepSeek / 大肥鱼', 'DeepSeek / Fat Whale'], ['Gemini / 双子', 'Gemini / Twins'],
+    ['Claude / 克洛德', 'Claude / Claude'], ['GPT / 小吉', 'GPT / Xiao Ji'],
+    ['Grok / 洛可', 'Grok / Loco'], ['GLM / 智谱', 'GLM / Zhipu'],
+    ['Kimi / 月见', 'Kimi / Tsukimi'], ['MiniMax / 海螺', 'MiniMax / Conch'],
+    ['Qwen / 千问', 'Qwen / Tongyi'],
+    ['大肥鱼', 'Fat Whale'], ['坤坤', 'Kunkun'], ['芙宁娜', 'Furina'],
+    ['胡桃', 'Hu Tao'], ['未来初音', 'Hatsune Miku'], ['呆呆鲨', 'Silly Shark'],
+    ['柴郡', 'Cheshire'], ['小吉', 'Xiao Ji'], ['悟空', 'Wukong'],
+    ['小鸟游六花', 'Rikka Takanashi'], ['初音未来', 'Hatsune Miku'],
+    ['洛天依', 'Luo Tianyi'], ['芙莉莲', 'Frieren'], ['流萤', 'Firefly'],
+    ['赛马娘', 'Umamusume'], ['爱莉希雅', 'Elysia'],
+  ],
+};
+function localizeData(s) {
+  if (typeof s !== 'string' || CUR_LANG === 'zh') return s;
+  let out = s;
+  for (const [from, to] of [...(DATA_DICT[CUR_LANG] || []), ...(NAME_DICT[CUR_LANG] || [])]) {
+    if (out.includes(from)) out = out.split(from).join(to);
+  }
+  return out;
+}
+const localizeName = localizeData;
+
 let CUR_LANG = 'zh';
 let i18nAppliedFor = '';
 function t(key) { return (I18N[CUR_LANG] && I18N[CUR_LANG][key]) || I18N.zh[key] || key; }
@@ -167,7 +594,24 @@ function applyI18n(force) {
     const val = t(el.dataset.i18nPh);
     if (typeof val === 'string') el.placeholder = val;
   });
-  document.title = t('appTitle');
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    const val = t(el.dataset.i18nTitle);
+    if (typeof val === 'string') el.title = val;
+  });
+  document.title = PROFILE.name ? `${PROFILE.name} · ${t('appSubShort')}` : t('appTitle');
+  const titlePill = $('top-title-text');
+  if (titlePill && titlePill.dataset.i18n) titlePill.textContent = t(titlePill.dataset.i18n);
+  applyProfile();
+  const aiBox = $('ai-input');
+  if (aiBox && Object.values(SAMPLES).flat().includes(aiBox.value.trim())) aiBox.value = '';
+  $('whale-bubble').textContent = (BUBBLE_LINES[CUR_LANG] || BUBBLE_LINES.zh)[0];
+  if (SKINS.length) { renderSkinList(); setSkin(S.charSkin); }
+  if (CURSOR_PACKS.length) buildSettingsUI();
+  if (state.overview) { renderHeader(); renderDashboard(); renderQuickOptions(); renderDevices(); renderRecords(); }
+  state.draft = null;
+  $('ai-result').classList.add('hidden');
+  if (state.master) renderMaster();
+  if (!$('profile-modal').classList.contains('hidden')) renderAvatarOptions();
 }
 
 async function api(path, options = {}) {
@@ -176,7 +620,10 @@ async function api(path, options = {}) {
     ...options,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || tri(`请求失败（${res.status}）`, `請求失敗（${res.status}）`, `Request failed (${res.status})`));
+  if (!res.ok) {
+    const msg = (ERR_TEXT[CUR_LANG] && ERR_TEXT[CUR_LANG][data.code]) || localizeServerText(data.error || '') || t('toastRequestFailed')(res.status);
+    throw new Error(msg);
+  }
   return data;
 }
 
@@ -210,17 +657,21 @@ function stateLabel(s) {
 /* ---------- 数据与渲染 ---------- */
 async function loadAll() {
   const asOf = $('as-of-select').value === 'today' ? '' : `?as_of=${$('as-of-select').value}`;
-  const [boot, rec] = await Promise.all([api('/api/bootstrap' + asOf), api('/api/records' + asOf)]);
+  const [boot, rec, master] = await Promise.all([
+    api('/api/bootstrap' + asOf), api('/api/records' + asOf), api('/api/master-data'),
+  ]);
   state.overview = boot.overview;
   state.devices = boot.devices;
   state.records = rec.records;
   state.modelMode = boot.model_mode;
   state.teachers = boot.teachers;
+  state.master = master;
   renderHeader();
-  renderKPI();
+  renderDashboard();
   renderQuickOptions();
   renderDevices();
   renderRecords();
+  renderMaster();
 }
 
 function renderHeader() {
@@ -231,18 +682,204 @@ function renderHeader() {
   $('model-pill').querySelector('.dot').className = 'dot ' + (state.modelMode === 'course_model' ? 'dot-cyan' : 'dot-amber');
 }
 
-function renderKPI() {
+/* ---------- 科技风数据大屏（渐变指标卡 / 环形占比 / 柱状图 / 圆形仪表） ---------- */
+const DASH_VIEW = { kpi: 'state', bars: 'model' };
+const VIEW_TITLES = {
+  overview: 'navOverview', ai: 'panelAi', quick: 'panelQuick',
+  devices: 'panelDevices', master: 'navMaster', records: 'panelRecords',
+};
+/* 序号与左侧导航顺序严格一致（01 数据总览 … 06 登记簿流水） */
+const VIEW_INDEX = {
+  overview: '01', ai: '02', quick: '03', devices: '04', master: '05', records: '06',
+};
+
+function daysBefore(dateStr, n) {
+  const d = new Date((dateStr || '2026-12-27') + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+function renderDashboard() {
   const o = state.overview;
-  const set = (id, ring, val, max) => {
-    $(id).textContent = val;
-    const ratio = max ? Math.min(val / max, 1) : 0;
-    $(ring).style.strokeDashoffset = (251.3 * (1 - ratio)).toFixed(1);
-  };
-  set('kpi-total', 'ring-total', o.total_devices, o.total_devices);
-  set('kpi-out', 'ring-out', o.out, o.total_devices);
-  set('kpi-overdue', 'ring-overdue', o.overdue, Math.max(o.out, 1));
-  set('kpi-today', 'ring-today', o.checkout_today + o.checkin_today, 12);
-  $('kpi-today-sub').textContent = t('todaySub')(o.checkout_today, o.checkin_today);
+  if (!o) return;
+  renderKpiCards(o);
+  renderDonut(o);
+  renderBars(o);
+  renderGauges(o);
+}
+
+function renderKpiCards(o) {
+  const grid = $('kpi-gradient-grid');
+  if (!grid) return;
+  const unitDev = tri('台', '臺', 'units');
+  const unitRec = tri('笔', '筆', 'entries');
+  let cards;
+  if (DASH_VIEW.kpi === 'state') {
+    cards = [
+      { g: 1, label: t('gTotal'), num: o.total_devices, unit: unitDev, sub: t('kpiTotalSub'), go: 'devices' },
+      { g: 2, label: t('gInStock'), num: o.in_stock, unit: unitDev, sub: t('gInStockSub'), go: 'devices' },
+      { g: 3, label: t('gOut'), num: o.out, unit: unitDev, sub: t('kpiOutSub'), go: 'devices' },
+      { g: 4, label: t('gOverdue'), num: o.overdue, unit: unitDev, sub: t('kpiOverdueSub'), go: 'records' },
+      { g: 5, label: t('gRecords'), num: o.total_records, unit: unitRec, sub: t('gRecordsSub'), go: 'records' },
+      { g: 6, label: t('gToday'), num: o.checkout_today + o.checkin_today, unit: unitRec, sub: t('todaySub')(o.checkout_today, o.checkin_today), go: 'quick' },
+    ];
+  } else {
+    const recs = state.records || [];
+    const cutoff = daysBefore(o.as_of, 7);
+    const out = recs.filter((r) => r.state === 'active' || r.state === 'overdue').length;
+    const returned = recs.filter((r) => r.state === 'returned').length;
+    const overdue = recs.filter((r) => r.state === 'overdue').length;
+    const weekOut = recs.filter((r) => (r.checkout_at || '').slice(0, 10) >= cutoff).length;
+    const weekIn = recs.filter((r) => (r.checkin_at || '').slice(0, 10) >= cutoff).length;
+    cards = [
+      { g: 1, label: t('gRecords'), num: o.total_records, unit: unitRec, sub: t('gRecordsSub'), go: 'records' },
+      { g: 2, label: t('lgReturned'), num: returned, unit: unitRec, sub: t('checkedInByTeacher'), go: 'records' },
+      { g: 3, label: t('lgOut'), num: out, unit: unitRec, sub: t('kpiOutSub'), go: 'records' },
+      { g: 4, label: t('lgOverdue'), num: overdue, unit: unitRec, sub: t('kpiOverdueSub'), go: 'records' },
+      { g: 5, label: t('last7Out'), num: weekOut, unit: unitRec, sub: cutoff, go: 'records' },
+      { g: 6, label: t('last7In'), num: weekIn, unit: unitRec, sub: cutoff, go: 'records' },
+    ];
+  }
+  grid.innerHTML = cards.map((c) => `
+    <button type="button" class="grad-card g${c.g}" data-go="${c.go}">
+      <span class="g-label">${escapeHtml(c.label)}</span>
+      <span class="g-num">${c.num}<span class="g-unit">${escapeHtml(c.unit)}</span></span>
+      <span class="g-sub">${escapeHtml(c.sub)}</span>
+    </button>`).join('');
+}
+
+function renderDonut(o) {
+  const wrap = $('donut-wrap'), legend = $('donut-legend');
+  if (!wrap || !legend) return;
+  const returned = (state.records || []).filter((r) => r.state === 'returned').length;
+  const items = [
+    { label: t('lgIn'), val: o.in_stock, color: '#3bc7ff' },
+    { label: t('lgOut'), val: Math.max(0, o.out - o.overdue), color: '#ffb547' },
+    { label: t('lgOverdue'), val: o.overdue, color: '#ff6178' },
+    { label: t('lgReturned'), val: returned, color: '#3ce0a0' },
+    { label: t('lgCheckouts'), val: o.total_records, color: '#8b7dff' },
+    { label: t('lgModels'), val: (o.models || []).length, color: '#ffd76a' },
+  ];
+  const total = items.reduce((s, i) => s + Math.max(0, i.val), 0) || 1;
+  const R = 52, C = 2 * Math.PI * R;
+  let acc = 0;
+  const arcs = items.map((it) => {
+    const len = Math.max(0, it.val) / total * C;
+    const seg = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${it.color}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}" />`;
+    acc += len;
+    return seg;
+  }).join('');
+  const pct = o.total_devices ? Math.round(o.in_stock / o.total_devices * 100) : 0;
+  wrap.innerHTML = `<div class="donut-box">
+    <svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--line-soft)" stroke-width="16" />${arcs}</svg>
+    <div class="donut-center"><b>${pct}%</b><span>${escapeHtml(t('gaugeIn'))}</span></div>
+  </div>`;
+  legend.innerHTML = items.map((i) => `<div class="lg-item"><i style="background:${i.color}"></i><span>${escapeHtml(i.label)}</span><b>${i.val}</b></div>`).join('');
+}
+
+function renderBars(o) {
+  const box = $('bar-chart');
+  if (!box) return;
+  const map = new Map((o.models || []).map((m) => [m, 0]));
+  if (DASH_VIEW.bars === 'model') {
+    (state.devices || []).forEach((d) => map.set(d.model, (map.get(d.model) || 0) + 1));
+  } else {
+    (state.records || []).forEach((r) => map.set(r.model, (map.get(r.model) || 0) + 1));
+  }
+  const rows = [...map.entries()].sort((a, b) => b[1] - a[1]);
+  const W = 600, H = 210, padL = 34, padR = 8, padT = 14, padB = 34;
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  const step = Math.max(1, Math.ceil(max / 4));
+  const top = step * 4;
+  const innerW = W - padL - padR, innerH = H - padT - padB;
+  const slot = innerW / Math.max(1, rows.length);
+  const bw = Math.min(38, slot * 0.56);
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + innerH * (1 - i / 4);
+    grid += `<line class="grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"/>` +
+      `<text class="axis-label" x="${padL - 6}" y="${y + 3}" text-anchor="end">${i * step}</text>`;
+  }
+  const bars = rows.map(([m, v], i) => {
+    const h = v / top * innerH;
+    const x = padL + slot * i + (slot - bw) / 2;
+    const y = padT + innerH - h;
+    const short = localizeData(m.replace(' 模块', '').replace('ESP32-DevKitC', 'ESP32'));
+    return `<rect class="bar-rect" data-model="${escapeHtml(m)}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="url(#barGrad)"><title>${escapeHtml(m)}: ${v}</title></rect>` +
+      `<text class="axis-label" x="${(x + bw / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle">${escapeHtml(short)}</text>`;
+  }).join('');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet">
+    <defs><linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--bar-top)"/><stop offset="100%" stop-color="var(--bar-bottom)"/>
+    </linearGradient></defs>${grid}${bars}</svg>`;
+  box.querySelectorAll('.bar-rect').forEach((r) => {
+    r.onclick = () => {
+      $('device-filter').value = r.dataset.model;
+      switchView('devices');
+      renderQuickOptions();
+      renderDevices();
+    };
+  });
+}
+
+function renderGauges(o) {
+  const row = $('gauge-row');
+  if (!row) return;
+  const returned = (state.records || []).filter((r) => r.state === 'returned');
+  const onTime = returned.filter((r) => !r.due_date || !r.checkin_at || r.checkin_at.slice(0, 10) <= r.due_date).length;
+  const items = [
+    { cls: 'amber', pct: o.total_devices ? Math.round(o.out / o.total_devices * 100) : 0, num: o.out, label: t('gaugeOut'), color: 'var(--amber)' },
+    { cls: 'blue', pct: o.total_devices ? Math.round(o.in_stock / o.total_devices * 100) : 0, num: o.in_stock, label: t('gaugeIn'), color: 'var(--blue)' },
+    { cls: 'green', pct: returned.length ? Math.round(onTime / returned.length * 100) : 0, num: onTime, label: t('gaugeOnTime'), color: 'var(--green)' },
+  ];
+  row.innerHTML = items.map((it) => {
+    const R = 34, C = 2 * Math.PI * R, len = C * it.pct / 100;
+    return `<div class="gauge-item ${it.cls}" title="${escapeHtml(t('gaugeHint'))}">
+      <div class="gauge-ring"><svg viewBox="0 0 82 82">
+        <circle cx="41" cy="41" r="${R}" fill="none" stroke="var(--line-soft)" stroke-width="6"/>
+        <circle cx="41" cy="41" r="${R}" fill="none" stroke="${it.color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${(C - len).toFixed(1)}"/>
+      </svg><div class="gauge-pct">${it.pct}%</div></div>
+      <div class="gauge-num">${it.num}</div><div class="gauge-label">${escapeHtml(it.label)}</div></div>`;
+  }).join('');
+}
+
+function switchView(view) {
+  if (view === 'settings') { $('settings-modal').classList.remove('hidden'); return; }
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
+  document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === view));
+  const pill = $('top-title-text');
+  pill.dataset.i18n = VIEW_TITLES[view] || 'navOverview';
+  pill.textContent = t(pill.dataset.i18n);
+  $('top-index').textContent = VIEW_INDEX[view] || '01';
+  if (view === 'overview' && state.overview) renderBars(state.overview);
+}
+
+function initNav() {
+  $('nav-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('.nav-item');
+    if (!btn) return;
+    hideMenu();
+    switchView(btn.dataset.view);
+  });
+  document.querySelector('.dash-kpi-panel').addEventListener('click', (e) => {
+    const tab = e.target.closest('.dash-tab');
+    if (tab) {
+      DASH_VIEW.kpi = tab.dataset.dash === 'flow' ? 'flow' : 'state';
+      document.querySelectorAll('.dash-kpi-panel .dash-tab').forEach((x) => x.classList.toggle('active', x === tab));
+      renderKpiCards(state.overview);
+      return;
+    }
+    const card = e.target.closest('.grad-card');
+    if (card) switchView(card.dataset.go);
+  });
+  document.querySelector('.dash-bars-panel').addEventListener('click', (e) => {
+    const tab = e.target.closest('.dash-tab');
+    if (tab) {
+      DASH_VIEW.bars = tab.dataset.dash === 'history' ? 'history' : 'model';
+      document.querySelectorAll('.dash-bars-panel .dash-tab').forEach((x) => x.classList.toggle('active', x === tab));
+      renderBars(state.overview);
+    }
+  });
 }
 
 function renderQuickOptions() {
@@ -254,7 +891,7 @@ function renderQuickOptions() {
   sel.innerHTML = filtered.map((d) => {
     const tag = d.state === 'in_stock' ? t('legendIn') : d.state === 'overdue'
       ? `${t('legendOverdue')} · ${d.borrower}` : `${t('legendOut')} · ${d.borrower}`;
-    return `<option value="${d.asset_id}">${d.asset_id} · ${d.name} (${tag})</option>`;
+    return `<option value="${d.asset_id}">${d.asset_id} · ${escapeHtml(localizeData(d.name))} (${tag})</option>`;
   }).join('');
   if (prev && filtered.some((d) => d.asset_id === prev)) {
     sel.value = prev;
@@ -279,17 +916,17 @@ function updateQuickStatus() {
   if (state.quickAction === 'checkout') {
     if (d.state !== 'in_stock') {
       box.className = 'quick-status err';
-      box.textContent = `${d.asset_id} 由 ${d.borrower} 持有且尚未点收，不能再次借出`;
+      box.textContent = t('quickStatusHeld')(d.asset_id, d.borrower);
     } else {
       box.className = 'quick-status ok';
-      box.textContent = `${d.asset_id} 当前在柜，可办理借出（归位：${d.home_location}）`;
+      box.textContent = t('quickStatusAvail')(d.asset_id, localizeData(d.home_location));
     }
   } else {
     if (d.state === 'in_stock') {
       box.className = 'quick-status err';
-      box.textContent = `${d.asset_id} 没有未点收记录，无需点收`;
+      box.textContent = t('quickStatusNone')(d.asset_id);
     } else {
-      box.textContent = `${d.asset_id} 在外：${d.borrower} / ${d.ledger_ref} / 约定 ${d.due_date || '未知'}`;
+      box.textContent = t('quickStatusOut')(d.asset_id, d.borrower, d.ledger_ref, d.due_date || t('unknown'));
     }
   }
 }
@@ -301,16 +938,87 @@ function renderDevices() {
   $('device-grid').innerHTML = filtered.map((d) => `
     <button class="device-cell ${d.state}" data-asset="${d.asset_id}">
       <div class="device-id">${d.asset_id}</div>
-      <div class="device-name">${escapeHtml(d.name)} · ${escapeHtml(d.model)}</div>
+      <div class="device-name">${escapeHtml(localizeData(d.name))} · ${escapeHtml(localizeData(d.model))}</div>
       <div class="device-state">
         <span class="state-${d.state}">● ${d.state === 'in_stock' ? t('legendIn') : d.state === 'overdue' ? t('stateOverdue') : t('legendOut')}</span>
         <span class="mono">${t('times')(d.history_count)}</span>
       </div>
-      <div class="device-borrower">${d.borrower ? escapeHtml(d.borrower) + (d.due_date ? ' · ' + d.due_date : ' · ' + t('unknownDue')) : escapeHtml(d.home_location)}</div>
+      <div class="device-borrower">${d.borrower ? escapeHtml(d.borrower) + (d.due_date ? ' · ' + d.due_date : ' · ' + t('unknownDue')) : escapeHtml(localizeData(d.home_location))}</div>
     </button>`).join('');
   $('device-grid').querySelectorAll('.device-cell').forEach((btn) => {
     btn.onclick = () => openDevice(btn.dataset.asset);
   });
+}
+
+/* ---------- 基础资料维护：新增设备 / 经手老师 ---------- */
+function renderMaster() {
+  const md = state.master || { models: [], home_locations: [] };
+  $('m-model-list').innerHTML = md.models.map((v) => `<option value="${escapeHtml(v)}"></option>`).join('');
+  $('m-location-list').innerHTML = md.home_locations.map((v) => `<option value="${escapeHtml(v)}"></option>`).join('');
+
+  const added = state.devices.filter((d) => (d.history_count || 0) === 0);
+  $('master-device-summary').textContent = t('masterDeviceCount')(state.devices.length);
+  $('master-device-list').innerHTML = added.length
+    ? added.slice(-8).reverse().map((d) => `
+      <div class="master-device-row" data-device="${escapeHtml(d.asset_id)}">
+        <span class="mono">${escapeHtml(d.asset_id)}</span>
+        <span class="grow">${escapeHtml(localizeData(d.name))} · ${escapeHtml(localizeData(d.model))} · ${escapeHtml(localizeData(d.home_location))}</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-del-device="${escapeHtml(d.asset_id)}">${t('mDelete')}</button>
+      </div>`).join('')
+    : `<div class="chip-empty">${t('mNoCustom')}</div>`;
+  $('master-device-list').querySelectorAll('[data-del-device]').forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        await api('/api/devices/' + encodeURIComponent(btn.dataset.delDevice), { method: 'DELETE' });
+        await loadAll();
+        toast(t('toastDeviceRemoved') + btn.dataset.delDevice);
+      } catch (err) { toast(err.message, 'err'); }
+    };
+  });
+
+  $('master-teacher-list').innerHTML = state.teachers.map((name) => `
+    <span class="chip">${escapeHtml(name)}<button type="button" data-del-teacher="${escapeHtml(name)}" title="${t('mDelete')}">×</button></span>`).join('');
+  $('master-teacher-list').querySelectorAll('[data-del-teacher]').forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        await api('/api/teachers/' + encodeURIComponent(btn.dataset.delTeacher), { method: 'DELETE' });
+        await loadAll();
+        toast(t('toastTeacherRemoved') + btn.dataset.delTeacher);
+      } catch (err) { toast(err.message, 'err'); }
+    };
+  });
+
+  const refs = [...new Set([...md.models, ...md.home_locations])];
+  $('master-ref-list').innerHTML = refs.map((v) => `<span class="chip">${escapeHtml(localizeData(v))}</span>`).join('');
+}
+
+function initMaster() {
+  $('btn-go-master').onclick = () => switchView('master');
+  $('master-device-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const payload = {
+      asset_id: $('m-asset').value.trim(),
+      name: $('m-name').value.trim(),
+      model: $('m-model').value.trim(),
+      home_location: $('m-location').value.trim(),
+    };
+    try {
+      await api('/api/devices', { method: 'POST', body: JSON.stringify(payload) });
+      $('master-device-form').reset();
+      await loadAll();
+      toast(t('toastDeviceAdded') + payload.asset_id.toUpperCase());
+    } catch (err) { toast(err.message, 'err'); }
+  };
+  $('master-teacher-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $('m-teacher').value.trim();
+    try {
+      await api('/api/teachers', { method: 'POST', body: JSON.stringify({ name }) });
+      $('m-teacher').value = '';
+      await loadAll();
+      toast(t('toastTeacherAdded') + name);
+    } catch (err) { toast(err.message, 'err'); }
+  };
 }
 
 function filteredRecords() {
@@ -330,9 +1038,9 @@ function renderRecords() {
     <tr class="row-${r.state}">
       <td class="mono">${r.ledger_ref}</td>
       <td class="mono">${r.asset_id}</td>
-      <td>${escapeHtml(r.device_name)} / ${escapeHtml(r.model)}</td>
+      <td>${escapeHtml(localizeData(r.device_name))} / ${escapeHtml(localizeData(r.model))}</td>
       <td>${escapeHtml(r.borrower)}</td>
-      <td>${escapeHtml(r.purpose || '—')}</td>
+      <td>${escapeHtml(r.purpose ? localizeData(r.purpose) : '—')}</td>
       <td class="mono">${r.checkout_at} <span style="color:var(--muted)">${escapeHtml(r.checkout_teacher || '')}</span></td>
       <td class="mono">${r.due_date || `<span style="color:var(--muted)">${t('unknown')}</span>`}</td>
       <td class="mono">${r.checkin_at ? r.checkin_at + ' ' + escapeHtml(r.checkin_teacher || '') : `<span style="color:var(--amber)">${t('notCheckedIn')}</span>`}</td>
@@ -377,7 +1085,7 @@ $('quick-form').addEventListener('submit', async (e) => {
     const res = await api(state.quickAction === 'checkout' ? '/api/checkout' : '/api/checkin', {
       method: 'POST', body: JSON.stringify(payload),
     });
-    toast(`${state.quickAction === 'checkout' ? tri('借出', '借出', 'Checkout') : tri('点收', '點收', 'Check-in')}${tri('已登记：', '已登記：', ' saved: ')}${res.record.ledger_ref} · ${asset_id}`, 'info');
+    toast(`${state.quickAction === 'checkout' ? t('toastCheckedOut') : t('toastCheckedIn')}${t('toastSaved')}${res.record.ledger_ref} · ${asset_id}`, 'info');
     $('q-borrower').value = ''; $('q-purpose').value = ''; $('q-due').value = '';
     await loadAll();
   } catch (err) {
@@ -386,23 +1094,38 @@ $('quick-form').addEventListener('submit', async (e) => {
 });
 
 /* ---------- AI 整理与核对 ---------- */
-const SAMPLES = [
-  '黄博远想借 ESP32，DK-06，串口联调，下周一送回',
-  '韦可欣把 DK-08 放在值班台上了，请老师点收',
-  '周老师，下午排迎宾动作，能把 Yanshee 那台 RB-03 带走吗？下周五拿回来',
-  '上次那块 ESP32 借我一下',
-];
+const SAMPLES = {
+  zh: [
+    '黄博远想借 ESP32，DK-06，串口联调，下周一送回',
+    '韦可欣把 DK-08 放在值班台上了，请老师点收',
+    '周老师，下午排迎宾动作，能把 Yanshee 那台 RB-03 带走吗？下周五拿回来',
+    '上次那块 ESP32 借我一下',
+  ],
+  hant: [
+    '黃博遠想借 ESP32，DK-06，串口聯調，下週一送回',
+    '韋可欣把 DK-08 放在值班台上了，請老師點收',
+    '周老師，下午排迎賓動作，能把 Yanshee 那台 RB-03 帶走嗎？下週五拿回來',
+    '上次那塊 ESP32 借我一下',
+  ],
+  en: [
+    'Borrower wants ESP32 DK-06 for serial debugging, returns Monday',
+    'DK-08 was left on the duty desk, please teacher check in',
+    'Teacher Zhou, can we take Yanshee RB-03 for the reception demo? Back next Friday',
+    'Can I borrow that ESP32 from last time?',
+  ],
+};
 
 $('btn-sample').onclick = () => {
-  $('ai-input').value = SAMPLES[Math.floor(Math.random() * SAMPLES.length)];
+  const list = SAMPLES[CUR_LANG] || SAMPLES.zh;
+  $('ai-input').value = list[Math.floor(Math.random() * list.length)];
   $('ai-input').focus();
 };
 
 $('btn-parse').onclick = async () => {
   const text = $('ai-input').value.trim();
-  if (!text) return toast(tri('请先输入需要整理的话', '請先輸入需要整理的話', 'Please paste a message first'), 'warn');
+  if (!text) return toast(t('toastParseEmpty'), 'warn');
   const btn = $('btn-parse');
-  btn.disabled = true; btn.textContent = '整理中…';
+  btn.disabled = true; btn.textContent = t('parsing');
   document.body.classList.add('is-busy');
   try {
     const res = await api('/api/parse', { method: 'POST', body: JSON.stringify({ text }) });
@@ -411,7 +1134,7 @@ $('btn-parse').onclick = async () => {
   } catch (err) {
     toast(err.message, 'err');
   } finally {
-    btn.disabled = false; btn.textContent = '整理草稿';
+    btn.disabled = false; btn.textContent = t('btnParse');
     document.body.classList.remove('is-busy');
   }
 };
@@ -421,44 +1144,44 @@ function renderDraft() {
   const box = $('ai-result');
   box.classList.remove('hidden');
   const badge = r.status === 'ok'
-    ? '<span class="badge badge-ok">依据充分 · 待老师核对</span>'
+    ? `<span class="badge badge-ok">${t('draftOk')}</span>`
     : r.status === 'needs_review'
-      ? '<span class="badge badge-warn">需核对补充 · 未改账</span>'
-      : '<span class="badge badge-err">整理失败 · 未改账</span>';
-  const source = r.source === 'course_model' ? '课程大模型' : '离线替身';
-  const intentName = { checkout: '借出', checkin: '点收归还', query: '查询', unknown: '未识别' }[r.intent] || r.intent;
+      ? `<span class="badge badge-warn">${t('draftReview')}</span>`
+      : `<span class="badge badge-err">${t('draftFailed')}</span>`;
+  const source = r.source === 'course_model' ? t('sourceModel') : t('sourceStub');
+  const intentName = { checkout: t('intentCheckout'), checkin: t('intentCheckin'), query: t('intentQuery'), unknown: t('intentUnknown') }[r.intent] || r.intent;
   const evidence = r.evidence.length
-    ? `<div class="evidence-box"><b>原文依据：</b>${r.evidence.map(escapeHtml).join(' ｜ ')}</div>` : '';
+    ? `<div class="evidence-box"><b>${escapeHtml(t('evidenceLabel'))}</b>${r.evidence.map(escapeHtml).join(' ｜ ')}</div>` : '';
   const issues = r.issues.length
-    ? `<ul class="issue-list">${r.issues.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : '';
+    ? `<ul class="issue-list">${r.issues.map((x) => `<li>${escapeHtml(localizeServerText(x))}</li>`).join('')}</ul>` : '';
   const candidates = r.candidates.length
-    ? `<div class="candidate-list">候选编号：${r.candidates.map((c) => `<button class="candidate-btn" data-cand="${c}">${c}</button>`).join('')}</div>` : '';
+    ? `<div class="candidate-list">${escapeHtml(t('candidatesLabel'))}${r.candidates.map((c) => `<button class="candidate-btn" data-cand="${c}">${c}</button>`).join('')}</div>` : '';
 
   let form = '';
   if (r.status !== 'failed' && (r.intent === 'checkout' || r.intent === 'checkin')) {
     const d = r.draft;
-    const options = state.devices.map((x) => `<option value="${x.asset_id}" ${x.asset_id === d.asset_id ? 'selected' : ''}>${x.asset_id} · ${x.name} (${x.state === 'in_stock' ? '在柜' : '在外'})</option>`).join('');
+    const options = state.devices.map((x) => `<option value="${x.asset_id}" ${x.asset_id === d.asset_id ? 'selected' : ''}>${x.asset_id} · ${escapeHtml(localizeData(x.name))} (${x.state === 'in_stock' ? t('legendIn') : t('legendOut')})</option>`).join('');
     form = `
       <div class="draft-grid">
-        <label>办理意图<select id="d-intent">
-          <option value="checkout" ${r.intent === 'checkout' ? 'selected' : ''}>借出</option>
-          <option value="checkin" ${r.intent === 'checkin' ? 'selected' : ''}>点收归还</option>
+        <label>${t('draftIntent')}<select id="d-intent">
+          <option value="checkout" ${r.intent === 'checkout' ? 'selected' : ''}>${t('intentCheckout')}</option>
+          <option value="checkin" ${r.intent === 'checkin' ? 'selected' : ''}>${t('intentCheckin')}</option>
         </select></label>
-        <label>资产编号（按实物贴纸）<select id="d-asset"><option value="">请选择</option>${options}</select></label>
-        <label>借用人（化名）<input id="d-borrower" value="${escapeHtml(d.borrower || '')}" /></label>
-        <label>用途<input id="d-purpose" value="${escapeHtml(d.purpose || '')}" /></label>
-        <label>约定归还日<input id="d-due" type="date" value="${escapeHtml(d.due_date || '')}" /></label>
-        <label>经手老师<select id="d-teacher"><option value="">请选择</option>${state.teachers.map((t) => `<option value="${t}" ${t === d.teacher ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>${t('draftAsset')}<select id="d-asset"><option value="">${t('draftSelect')}</option>${options}</select></label>
+        <label>${t('labelBorrower')}<input id="d-borrower" value="${escapeHtml(d.borrower || '')}" /></label>
+        <label>${t('labelPurpose')}<input id="d-purpose" value="${escapeHtml(d.purpose || '')}" /></label>
+        <label>${t('labelDue')}<input id="d-due" type="date" value="${escapeHtml(d.due_date || '')}" /></label>
+        <label>${t('labelTeacher')}<select id="d-teacher"><option value="">${t('draftSelect')}</option>${state.teachers.map((x) => `<option value="${x}" ${x === d.teacher ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       </div>
       <div class="result-actions">
-        <button class="btn btn-primary" id="d-confirm">核对无误，确认办理</button>
-        <button class="btn btn-ghost" id="d-clear">清空草稿</button>
+        <button class="btn btn-primary" id="d-confirm">${t('draftConfirm')}</button>
+        <button class="btn btn-ghost" id="d-clear">${t('draftClear')}</button>
       </div>`;
   }
   box.innerHTML = `
     <div class="result-head">${badge}
       <span class="badge badge-ok">${source}</span>
-      <span class="result-note">识别意图：<b>${intentName}</b> · ${escapeHtml(r.message)}</span>
+      <span class="result-note">${t('detectedIntent')}<b>${intentName}</b> · ${escapeHtml(localizeServerText(r.message))}</span>
     </div>
     ${evidence}${candidates}${issues}${form}`;
 
@@ -473,20 +1196,20 @@ async function confirmDraft() {
   const intent = $('d-intent').value;
   const asset_id = $('d-asset').value;
   const teacher = $('d-teacher').value;
-  if (!asset_id) return toast(tri('请先确认资产编号（按实物贴纸）', '請先確認資產編號（按實物貼紙）', 'Please confirm the asset ID first'), 'warn');
-  if (!teacher) return toast(tri('请填写经手老师', '請填寫經手老師', 'Please select the handling teacher'), 'warn');
+  if (!asset_id) return toast(t('toastConfirmAsset'), 'warn');
+  if (!teacher) return toast(t('toastConfirmTeacher'), 'warn');
   const payload = { asset_id, teacher };
   if (intent === 'checkout') {
     payload.borrower = $('d-borrower').value.trim();
     payload.purpose = $('d-purpose').value.trim();
     payload.due_date = $('d-due').value || null;
-    if (!payload.borrower) return toast(tri('请填写借用人（化名）', '請填寫借用人（化名）', 'Please enter the borrower alias'), 'warn');
+    if (!payload.borrower) return toast(t('toastConfirmBorrower'), 'warn');
   }
   try {
     const res = await api(intent === 'checkout' ? '/api/checkout' : '/api/checkin', {
       method: 'POST', body: JSON.stringify(payload),
     });
-    toast(`${intent === 'checkout' ? tri('借出', '借出', 'Checkout') : tri('点收', '點收', 'Check-in')}${tri('已签认：', '已簽認：', ' confirmed: ')}${res.record.ledger_ref} · ${asset_id}`);
+    toast(`${intent === 'checkout' ? t('toastCheckedOut') : t('toastCheckedIn')}${t('toastSigned')}${res.record.ledger_ref} · ${asset_id}`);
     $('ai-result').classList.add('hidden');
     $('ai-input').value = '';
     await loadAll();
@@ -511,22 +1234,22 @@ async function openDevice(asset_id) {
   const rows = history.map((r) => `
     <tr>
       <td class="mono">${r.ledger_ref}</td><td>${escapeHtml(r.borrower)}</td>
-      <td>${escapeHtml(r.purpose || '—')}</td><td class="mono">${r.checkout_at}</td>
-      <td class="mono">${r.due_date || '未知'}</td>
-      <td class="mono">${r.checkin_at || '未点收'}</td>
+      <td>${escapeHtml(r.purpose ? localizeData(r.purpose) : '—')}</td><td class="mono">${r.checkout_at}</td>
+      <td class="mono">${r.due_date || t('unknown')}</td>
+      <td class="mono">${r.checkin_at || t('notCheckedIn')}</td>
       <td><span class="st-pill st-${r.state}">${stateLabel(r.state)}</span></td>
-      <td><button class="btn btn-ghost btn-sm" data-edit="${r.id}">更正</button></td>
+      <td><button class="btn btn-ghost btn-sm" data-edit="${r.id}">${t('edit')}</button></td>
     </tr>`).join('');
-  openModal(`${asset_id} · ${d.name}（${d.model}）`, `
+  openModal(`${asset_id} · ${localizeData(d.name)}（${localizeData(d.model)}）`, `
     <div class="kv-grid">
-      <div class="kv"><span>资产编号 / 归位位置</span><b>${asset_id} · ${escapeHtml(d.home_location)}</b></div>
-      <div class="kv"><span>当前状态</span><b>${stateLabel(d.state)}${d.borrower ? ' · ' + escapeHtml(d.borrower) : ''}</b></div>
-      <div class="kv"><span>借出签认 / 约定归还</span><b>${d.checkout_at || '—'} / ${d.due_date || '未知'}</b></div>
-      <div class="kv"><span>累计登记</span><b>${d.history_count} 笔</b></div>
+      <div class="kv"><span>${t('kvAssetLoc')}</span><b>${asset_id} · ${escapeHtml(localizeData(d.home_location))}</b></div>
+      <div class="kv"><span>${t('kvCurrentState')}</span><b>${stateLabel(d.state)}${d.borrower ? ' · ' + escapeHtml(d.borrower) : ''}</b></div>
+      <div class="kv"><span>${t('kvCheckoutDue')}</span><b>${d.checkout_at || '—'} / ${d.due_date || t('unknown')}</b></div>
+      <div class="kv"><span>${t('kvHistoryCount')}</span><b>${d.history_count} ${t('entryUnit')}</b></div>
     </div>
     <div class="table-wrap" style="padding:0">
       <table class="ledger-table" style="min-width:640px">
-        <thead><tr><th>页码行号</th><th>借用人</th><th>用途</th><th>借出签认</th><th>约定归还</th><th>点收签认</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>${t('thRef')}</th><th>${t('thBorrower')}</th><th>${t('thPurpose')}</th><th>${t('thCheckoutAt')}</th><th>${t('thDue')}</th><th>${t('thCheckinAt')}</th><th>${t('thStatus')}</th><th>${t('thOp')}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`);
@@ -538,22 +1261,22 @@ async function openDevice(asset_id) {
 function openRecordEdit(id) {
   const r = state.records.find((x) => x.id === id);
   if (!r) return;
-  openModal(`核对更正 · ${r.ledger_ref}（${r.asset_id}）`, `
+  openModal(`${t('editTitlePrefix')} · ${r.ledger_ref}（${r.asset_id}）`, `
     <div class="kv-grid">
-      <div class="kv"><span>设备</span><b>${r.asset_id} · ${escapeHtml(r.device_name)}</b></div>
-      <div class="kv"><span>当前状态</span><b><span class="st-pill st-${r.state}">${stateLabel(r.state)}</span></b></div>
+      <div class="kv"><span>${t('kvDevice')}</span><b>${r.asset_id} · ${escapeHtml(localizeData(r.device_name))}</b></div>
+      <div class="kv"><span>${t('kvCurrentState')}</span><b><span class="st-pill st-${r.state}">${stateLabel(r.state)}</span></b></div>
     </div>
     <div class="edit-form">
-      <label>借用人（化名）<input id="e-borrower" value="${escapeHtml(r.borrower)}" /></label>
-      <label>用途<input id="e-purpose" value="${escapeHtml(r.purpose)}" /></label>
-      <label>约定归还日<input id="e-due" type="date" value="${escapeHtml(r.due_date || '')}" /></label>
-      <label>借出签认时间<input id="e-checkout-at" value="${escapeHtml(r.checkout_at)}" /></label>
-      <label>点收签认时间（留空=未点收）<input id="e-checkin-at" value="${escapeHtml(r.checkin_at || '')}" placeholder="YYYY-MM-DD HH:MM" /></label>
-      <label>点收老师<input id="e-checkin-teacher" value="${escapeHtml(r.checkin_teacher || '')}" /></label>
+      <label>${t('editBorrower')}<input id="e-borrower" value="${escapeHtml(r.borrower)}" /></label>
+      <label>${t('editPurpose')}<input id="e-purpose" value="${escapeHtml(r.purpose)}" /></label>
+      <label>${t('editDue')}<input id="e-due" type="date" value="${escapeHtml(r.due_date || '')}" /></label>
+      <label>${t('editCheckoutAt')}<input id="e-checkout-at" value="${escapeHtml(r.checkout_at)}" /></label>
+      <label>${t('editCheckinAt')}<input id="e-checkin-at" value="${escapeHtml(r.checkin_at || '')}" placeholder="YYYY-MM-DD HH:MM" /></label>
+      <label>${t('editCheckinTeacher')}<input id="e-checkin-teacher" value="${escapeHtml(r.checkin_teacher || '')}" /></label>
     </div>
     <div style="margin-top:14px;display:flex;gap:8px">
-      <button class="btn btn-primary" id="e-save">保存更正（留痕）</button>
-      <button class="btn btn-ghost" id="e-cancel">取消</button>
+      <button class="btn btn-primary" id="e-save">${t('editSave')}</button>
+      <button class="btn btn-ghost" id="e-cancel">${t('editCancel')}</button>
     </div>`);
   $('e-cancel').onclick = () => $('modal').classList.add('hidden');
   $('e-save').onclick = async () => {
@@ -567,7 +1290,7 @@ function openRecordEdit(id) {
     };
     try {
       await api(`/api/records/${id}`, { method: 'PATCH', body: JSON.stringify({ changes }) });
-      toast(tri('更正已保存并写入审计日志', '更正已儲存並寫入審計日誌', 'Correction saved to audit log'));
+      toast(t('toastCorrectionSaved'));
       $('modal').classList.add('hidden');
       await loadAll();
     } catch (err) {
@@ -580,11 +1303,11 @@ function openRecordEdit(id) {
 const SETTINGS_KEY = 'duty_settings_v3';
 const SETTINGS_DEFAULT = {
   theme: 'tech', lang: 'zh',
-  cursorPack: 'dafeiyu', cursorEnabled: true, cursorSize: 64,
+  cursorPack: 'dafeiyu', cursorEnabled: true, cursorSize: 64, cursorFx: true, dragFx: true,
   charSkin: 'deepseek', charSize: 'medium', hidden: false,
   animations: true, bubble: true, movable: false,
   charX: null, charY: null,
-  compact: false, showClues: true, reducedMotion: false,
+  compact: false, reducedMotion: false,
 };
 const THEMES = [
   { id: 'tech', name: '科技风格', hant: '科技風格', en: 'Tech', swatch: 'linear-gradient(135deg,#061d33,#24e6ff)', fg: '#24e6ff' },
@@ -630,7 +1353,10 @@ const COMP_TOGGLES = [
   ['cursorEnabled', 'optCursor'], ['movable', 'optMovable'],
 ];
 const EXTRA_TOGGLES = [
-  ['compact', 'optCompact'], ['showClues', 'optClues'], ['reducedMotion', 'optReducedMotion'],
+  ['compact', 'optCompact'], ['reducedMotion', 'optReducedMotion'],
+];
+const CURSOR_FX_TOGGLES = [
+  ['cursorFx', 'optCursorFx'], ['dragFx', 'optDragFx'],
 ];
 const BUBBLE_LINES = {
   zh: [
@@ -682,8 +1408,6 @@ function applySettings(opts = {}) {
   document.body.classList.toggle('no-anim', !S.animations || !!S.reducedMotion);
   document.body.classList.toggle('cursor-skin', !!S.cursorEnabled);
   document.body.classList.toggle('bubble-off', !S.bubble);
-  const clues = document.querySelector('.clues-panel');
-  if (clues) clues.classList.toggle('hidden', !S.showClues);
   document.documentElement.style.setProperty('--whale-width', (SIZE_PX[S.charSize] || SIZE_PX.medium) + 'px');
   $('whale').classList.toggle('movable', !!S.movable);
   $('whale').classList.toggle('hidden', !!S.hidden);
@@ -694,6 +1418,7 @@ function applySettings(opts = {}) {
   syncPageMenu();
   syncSettingsUI();
   if (opts.cursor !== false) applyCursorIfNeeded();
+  syncCursorFx();
 }
 
 /* ---------- 鼠标皮肤：仅当皮肤/尺寸/开关变化时重建，避免每次点击卡顿 ---------- */
@@ -755,9 +1480,14 @@ async function applyCursorIfNeeded() {
 function updateCursorPreview() {
   const box = $('cursor-preview');
   const label = $('cursor-preview-label');
+  const pimg = $('cursor-preview-img');
   if (!box || !label) return;
   const pack = CURSOR_PACKS.find((p) => p.id === S.cursorPack);
-  label.textContent = `${pack ? pack.name : '大肥鱼'} · ${S.cursorSize}px`;
+  label.textContent = `${pack ? localizeName(pack.name) : localizeName('大肥鱼')} · ${S.cursorSize}px`;
+  if (pimg) {
+    if (fxActive() && pack) { pimg.src = fxUrl(pack, 'pointer'); pimg.classList.remove('hidden'); }
+    else pimg.classList.add('hidden');
+  }
   box.style.cursor = S.cursorEnabled ? 'var(--cur-pointer, pointer)' : 'pointer';
   // 仅当全部状态弹窗处于打开状态时才同步刷新，避免每次设置变化重建 17 张图片 DOM
   if (!$('cursor-gallery-modal').classList.contains('hidden')) renderCursorGallery();
@@ -771,7 +1501,7 @@ function renderCursorGallery(force) {
   if (!grid || !CURSOR_PACKS.length || !CURSOR_STATES.length) return;
   const pack = CURSOR_PACKS.find((p) => p.id === S.cursorPack) || CURSOR_PACKS[0];
   const key = `${pack.id}:${CUR_LANG}`;
-  if (hint) hint.textContent = `${pack.name} · ${S.cursorSize}px · ${t('cursorGalleryHint')}`;
+  if (hint) hint.textContent = `${localizeName(pack.name)} · ${S.cursorSize}px · ${t('cursorGalleryHint')}`;
   if (!force && key === galleryBuiltKey) return;
   galleryBuiltKey = key;
   const labels = CUR_STATE_LABELS[CUR_LANG] || CUR_STATE_LABELS.zh;
@@ -785,6 +1515,115 @@ function renderCursorGallery(force) {
 function openCursorGallery() {
   renderCursorGallery();
   $('cursor-gallery-modal').classList.remove('hidden');
+}
+
+/* ---------- 动态鼠标皮肤浮层 + 拖曳特效 ---------- */
+const FX_URL_CACHE = new Map();
+const FX = { x: -200, y: -200, state: '', visible: false, raf: 0, lastTrail: 0, lastTrailX: -999, lastTrailY: -999 };
+const FX_POINTER_SEL = 'a, button, summary, .device-cell, .candidate-btn, .comp-menu-item, .skin-option, .whale-companion, .whale-restore, .tab, label, .theme-opt, .choice-opt, .cursor-opt, .toggle-opt, .size-opt, .nav-item, .dash-tab, .grad-card, .cursor-preview, #brand-btn, #settings-btn';
+function fxUrl(pack, st) {
+  const key = pack.id + ':' + st;
+  if (!FX_URL_CACHE.has(key)) FX_URL_CACHE.set(key, `${pack.dir}/${st}.png`);
+  return FX_URL_CACHE.get(key);
+}
+function fxActive() {
+  return !!S.cursorEnabled && !!S.cursorFx && !!CURSOR_PACKS.length;
+}
+function detectFxState(el) {
+  if (document.body.classList.contains('is-busy')) return 'wait';
+  const near = (sel) => (el && el.closest ? el.closest(sel) : null);
+  if (near('.btn:disabled, .tab:disabled')) return 'not-allowed';
+  if (near('textarea')) return 'cell';
+  if (near('input, [contenteditable]')) return 'text';
+  if (near('.device-cell:active, .btn:active')) return 'grabbing';
+  if (near(FX_POINTER_SEL)) return 'pointer';
+  if (near('.table-wrap')) return 'move';
+  if (near('.device-grid')) return 'alias';
+  if (near('.top-bar, .panel-head, .dash-head')) return 'progress';
+  if (near('.scanlines, .hint, .legend')) return 'help';
+  if (near('.gauge-item')) return 'crosshair';
+  if (near('.comp-menu')) return 'grab';
+  return 'default';
+}
+function syncCursorFx() {
+  const on = fxActive();
+  const layer = $('cursor-fx-layer');
+  document.body.classList.toggle('cursor-fx', on);
+  if (!layer) return;
+  layer.style.setProperty('--fx-size', S.cursorSize + 'px');
+  layer.style.setProperty('--fx-trail-size', Math.round(S.cursorSize * 0.72) + 'px');
+  if (on && FX.visible) layer.classList.remove('hidden');
+  else layer.classList.add('hidden');
+  FX.state = '';
+  const main = $('cursor-fx-main');
+  if (main) main.classList.remove('pressed');
+  if (on && FX.visible) {
+    const pack = CURSOR_PACKS.find((p) => p.id === S.cursorPack) || CURSOR_PACKS[0];
+    const img = $('cursor-fx-img');
+    if (pack && img) {
+      const st = detectFxState(document.elementFromPoint(FX.x, FX.y));
+      FX.state = st;
+      img.src = fxUrl(pack, st);
+      if (main) main.style.transform = `translate3d(${FX.x}px, ${FX.y}px, 0)`;
+    }
+  }
+}
+function initCursorFx() {
+  const layer = $('cursor-fx-layer'), main = $('cursor-fx-main'),
+        img = $('cursor-fx-img'), trails = $('cursor-fx-trails');
+  if (!layer || !main || !img || !trails) return;
+  function render() {
+    FX.raf = 0;
+    if (!fxActive() || !FX.visible) return;
+    main.style.transform = `translate3d(${FX.x}px, ${FX.y}px, 0)`;
+    const pack = CURSOR_PACKS.find((p) => p.id === S.cursorPack) || CURSOR_PACKS[0];
+    if (!pack) return;
+    const st = detectFxState(document.elementFromPoint(FX.x, FX.y));
+    if (st !== FX.state) {
+      FX.state = st;
+      img.src = fxUrl(pack, st);
+    }
+  }
+  function schedule() { if (!FX.raf) FX.raf = requestAnimationFrame(render); }
+  function spawnTrail(x, y, pack, st) {
+    const el = document.createElement('div');
+    el.className = 'cursor-fx-trail';
+    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    const im = document.createElement('img');
+    im.src = fxUrl(pack, st);
+    im.alt = '';
+    el.appendChild(im);
+    trails.appendChild(el);
+    setTimeout(() => el.remove(), 400);
+    while (trails.children.length > 10) trails.firstChild.remove();
+  }
+  document.addEventListener('mousemove', (e) => {
+    FX.x = e.clientX; FX.y = e.clientY; FX.visible = true;
+    if (!fxActive()) return;
+    layer.classList.remove('hidden');
+    schedule();
+    if ((e.buttons & 1) && S.dragFx && S.animations && !S.reducedMotion) {
+      const now = performance.now();
+      if (now - FX.lastTrail > 32 && Math.abs(e.clientX - FX.lastTrailX) + Math.abs(e.clientY - FX.lastTrailY) > 4) {
+        FX.lastTrail = now; FX.lastTrailX = e.clientX; FX.lastTrailY = e.clientY;
+        const pack = CURSOR_PACKS.find((p) => p.id === S.cursorPack) || CURSOR_PACKS[0];
+        if (pack) spawnTrail(e.clientX, e.clientY, pack, FX.state || 'default');
+      }
+    }
+  }, { passive: true });
+  document.addEventListener('mousedown', (e) => {
+    FX.x = e.clientX; FX.y = e.clientY;
+    if (fxActive()) { main.classList.add('pressed'); schedule(); }
+  });
+  document.addEventListener('mouseup', () => main.classList.remove('pressed'));
+  document.addEventListener('mouseleave', () => {
+    FX.visible = false; layer.classList.add('hidden'); main.classList.remove('pressed');
+  });
+  document.addEventListener('mouseenter', (e) => {
+    FX.x = e.clientX; FX.y = e.clientY; FX.visible = true;
+    if (fxActive()) { layer.classList.remove('hidden'); schedule(); }
+  });
+  window.addEventListener('blur', () => main.classList.remove('pressed'));
 }
 
 /* ---------- 界面右键菜单同步 ---------- */
@@ -806,8 +1645,8 @@ function setSkin(id) {
   const cfg = SKINS.find((s) => s.id === id) || SKINS[0];
   if (!cfg) return;
   $('whale-art').src = cfg.file;
-  $('whale-art').alt = cfg.name;
-  $('whale-name').textContent = cfg.name;
+  $('whale-art').alt = localizeName(cfg.name);
+  $('whale-name').textContent = localizeName(cfg.name);
   $('whale-stage').style.aspectRatio = `${cfg.width} / ${cfg.height}`;
   S.charSkin = cfg.id;
   saveS();
@@ -815,9 +1654,9 @@ function setSkin(id) {
 }
 function renderSkinList() {
   $('skin-list').innerHTML = SKINS.map((s) => `
-    <button type="button" class="skin-option" data-skin="${s.id}" title="${escapeHtml(s.name)}">
-      <img src="${s.file}" alt="${escapeHtml(s.name)}" loading="lazy" />
-      <div>${escapeHtml(s.name)}</div>
+    <button type="button" class="skin-option" data-skin="${s.id}" title="${escapeHtml(localizeName(s.name))}">
+      <img src="${s.file}" alt="${escapeHtml(localizeName(s.name))}" loading="lazy" />
+      <div>${escapeHtml(localizeName(s.name))}</div>
     </button>`).join('');
   $('skin-list').querySelectorAll('.skin-option').forEach((el) => {
     el.onclick = () => { setSkin(el.dataset.skin); hideMenu(); };
@@ -876,12 +1715,12 @@ function buildSettingsUI() {
       <span class="theme-swatch" style="background:${th.swatch};color:${th.fg}">A</span>
       <span class="theme-name">${themeLabel(th)}</span>
     </button>`).join('');
-  $('lang-row').innerHTML = [['zh', '简体中文'], ['zh-Hant', '繁體中文'], ['en', 'English']].map(([k, label]) =>
+  $('lang-row').innerHTML = [['zh', t('langZh')], ['zh-Hant', t('langHant')], ['en', t('langEn')]].map(([k, label]) =>
     `<button type="button" class="choice-opt" data-setting="lang" data-value="${k}">${label}</button>`).join('');
   $('cursor-pack-grid').innerHTML = CURSOR_PACKS.map((p) => `
-    <button type="button" class="cursor-opt" data-setting="cursorPack" data-value="${p.id}" title="${escapeHtml(p.name)}">
-      <img src="${p.dir}/default.png" alt="${escapeHtml(p.name)}" loading="lazy" />
-      <div>${escapeHtml(p.name)}</div>
+    <button type="button" class="cursor-opt" data-setting="cursorPack" data-value="${p.id}" title="${escapeHtml(localizeName(p.name))}">
+      <img src="${p.dir}/default.png" alt="${escapeHtml(localizeName(p.name))}" loading="lazy" />
+      <div>${escapeHtml(localizeName(p.name))}</div>
     </button>`).join('');
   $('cursor-size-row').innerHTML = CUR_SIZES.map((v) => {
     const label = v === 48 ? t('sizeSmall') : v === 64 ? t('sizeMedium') : t('sizeLarge');
@@ -899,6 +1738,7 @@ function buildSettingsUI() {
   };
   renderToggles($('companion-toggles'), COMP_TOGGLES);
   renderToggles($('extra-toggles'), EXTRA_TOGGLES);
+  renderToggles($('cursor-fx-toggles'), CURSOR_FX_TOGGLES);
   uiCache.clear();
   syncSettingsUI();
 }
@@ -937,6 +1777,18 @@ function syncSettingsUI() {
       const txt = t(el.dataset.i18n);
       if (typeof txt === 'string' && !el.children.length) el.textContent = txt;
     });
+    qsa('#lang-row [data-setting="lang"]').forEach((el) => {
+      const label = { zh: t('langZh'), 'zh-Hant': t('langHant'), en: t('langEn') }[el.dataset.value];
+      if (label) el.textContent = label;
+    });
+    qsa('#cursor-size-row [data-setting="cursorSize"]').forEach((el) => {
+      const v = Number(el.dataset.value);
+      el.textContent = `${v === 48 ? t('sizeSmall') : v === 64 ? t('sizeMedium') : t('sizeLarge')} ${v}px`;
+    });
+    qsa('#char-size-row [data-setting="charSize"]').forEach((el) => {
+      const k = el.dataset.value;
+      el.textContent = k === 'small' ? t('sizeSmall') : k === 'medium' ? t('sizeMedium') : t('sizeLarge');
+    });
   }
   updateCursorPreview();
 }
@@ -957,20 +1809,22 @@ function handleSettingClick(e) {
       const key = opt.dataset.key;
       S[key] = !S[key];
       saveS(); applySettings();
-      if (key === 'bubble' && S.bubble) showBubble(tri('气泡提示已开启，点我试试～', '氣泡提示已開啟，點我試試～', 'Speech bubble is on — click me!'), 2800);
-      if (key === 'cursorEnabled') toast(S.cursorEnabled ? tri('已启用鼠标皮肤', '已啟用滑鼠皮膚', 'Cursor skin enabled') : tri('已关闭鼠标皮肤，恢复系统指针', '已關閉滑鼠皮膚，恢復系統游標', 'Cursor skin off, using system cursor'));
+      if (key === 'bubble' && S.bubble) showBubble(t('toastBubbleOn'), 2800);
+      if (key === 'cursorEnabled') toast(S.cursorEnabled ? t('toastCursorOn') : t('toastCursorOff'));
+      if (key === 'cursorFx') toast(S.cursorFx ? t('toastCursorFxOn') : t('toastCursorFxOff'));
+      if (key === 'dragFx') toast(S.dragFx ? t('toastDragFxOn') : t('toastDragFxOff'));
     } else if (kind === 'cursorPack') {
       S.cursorPack = opt.dataset.value;
       saveS(); applySettings();
       const p = CURSOR_PACKS.find((x) => x.id === S.cursorPack);
-      toast(`${tri('鼠标皮肤已切换：', '滑鼠皮膚已切換：', 'Cursor skin switched: ')}${p ? p.name : S.cursorPack}`);
+      toast(t('toastCursorSwitched') + (p ? localizeName(p.name) : S.cursorPack));
     } else {
       S[kind] = kind === 'cursorSize' ? Number(opt.dataset.value) : opt.dataset.value;
       saveS(); applySettings();
       if (kind === 'charSize') renderSizeOptions();
     }
   } catch (err) {
-    toast(tri('设置失败：', '設定失敗：', 'Setting failed: ') + err.message, 'err');
+    toast(t('toastSettingFailed') + err.message, 'err');
   }
 }
 function initSettings() {
@@ -989,8 +1843,8 @@ function initSettings() {
     try {
       S = { ...SETTINGS_DEFAULT };
       saveS(); applySettings(); setSkin('deepseek'); renderSizeOptions();
-      toast(tri('已恢复默认设置', '已恢復預設設定', 'Settings restored to defaults'));
-    } catch (err) { toast(tri('恢复默认失败：', '恢復預設失敗：', 'Restore failed: ') + err.message, 'err'); }
+      toast(t('toastSettingsReset'));
+    } catch (err) { toast(t('toastResetFailed') + err.message, 'err'); }
   };
 }
 
@@ -1010,6 +1864,7 @@ function initCompanion() {
       $('page-menu').classList.add('hidden');
       $('settings-modal').classList.add('hidden');
       $('cursor-gallery-modal').classList.add('hidden');
+      $('profile-modal').classList.add('hidden');
     }
     if (e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); setHidden(!S.hidden); }
   });
@@ -1031,10 +1886,10 @@ function initCompanion() {
   };
   $('menu-reset-pos').onclick = () => {
     S.charX = null; S.charY = null; saveS(); applyCharPos(); hideMenu();
-    toast(tri('已回到右上角', '已回到右上角', 'Back to the corner'));
+    toast(t('toastBackCorner'));
   };
   $('menu-hide').onclick = () => setHidden(true);
-  $('menu-reset').onclick = () => { setSkin('deepseek'); hideMenu(); toast(tri('已恢复默认皮肤：DeepSeek / 大肥鱼', '已恢復預設皮膚：DeepSeek / 大肥魚', 'Default skin restored: DeepSeek')); };
+  $('menu-reset').onclick = () => { setSkin('deepseek'); hideMenu(); toast(t('toastSkinReset')); };
   $('menu-open-settings').onclick = () => { hideMenu(); $('settings-modal').classList.remove('hidden'); };
   $('whale-restore').onclick = () => setHidden(false);
   menu.querySelectorAll('[data-toggle]').forEach((el) => {
@@ -1045,11 +1900,11 @@ function initCompanion() {
         else {
           const settingKey = MENU_TO_SETTING[key] || key;
           S[settingKey] = !S[settingKey];
-          if (settingKey === 'bubble' && S.bubble) showBubble('气泡提示已开启，点我试试～', 2800);
-          if (settingKey === 'cursorEnabled') toast(S.cursorEnabled ? '已启用鼠标皮肤' : '已关闭鼠标皮肤，恢复系统指针');
+          if (settingKey === 'bubble' && S.bubble) showBubble(t('toastBubbleOn'), 2800);
+          if (settingKey === 'cursorEnabled') toast(S.cursorEnabled ? t('toastCursorOn') : t('toastCursorOff'));
         }
         saveS(); applySettings();
-      } catch (err) { toast(tri('操作失败：', '操作失敗：', 'Action failed: ') + err.message, 'err'); }
+      } catch (err) { toast(t('toastActionFailed') + err.message, 'err'); }
     };
   });
 
@@ -1132,12 +1987,124 @@ function initPageMenu() {
       const key = el.dataset.pageToggle;
       S[key] = !S[key];
       saveS(); applySettings(); hide();
-      if (key === 'cursorEnabled') toast(S.cursorEnabled ? tri('已启用鼠标皮肤', '已啟用滑鼠皮膚', 'Cursor skin enabled') : tri('已关闭鼠标皮肤，恢复系统指针', '已關閉滑鼠皮膚，恢復系統游標', 'Cursor skin off, using system cursor'));
-      if (key === 'bubble' && S.bubble) showBubble(tri('气泡提示已开启，点我试试～', '氣泡提示已開啟，點我試試～', 'Speech bubble is on — click me!'), 2800);
+      if (key === 'cursorEnabled') toast(S.cursorEnabled ? t('toastCursorOn') : t('toastCursorOff'));
+      if (key === 'bubble' && S.bubble) showBubble(t('toastBubbleOn'), 2800);
     };
   });
   $('page-menu-refresh').onclick = () => { hide(); window.location.reload(); };
   $('page-menu-settings').onclick = () => { hide(); $('settings-modal').classList.remove('hidden'); };
+}
+
+/* ---------- 左上角头像与名称编辑 ---------- */
+const TEXT_AVATARS = {
+  zh: ['XT', '信通', '实训', '开发', '机器', '传感', '★', '✦'],
+  hant: ['XT', '信通', '實訓', '開發', '機器', '感測', '★', '✦'],
+  en: ['XT', 'LAB', 'AI', 'DEV', 'ROB', 'SEN', '★', '✦'],
+};
+let profileDraft = { name: '', avatar: null };
+function saveProfile() {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(PROFILE)); } catch (e) { /* 忽略存储限制 */ }
+}
+function applyAvatar(el, avatar) {
+  if (!el) return;
+  if (avatar && avatar.type === 'img' && avatar.value) {
+    el.textContent = '';
+    el.style.backgroundImage = `url("${avatar.value}")`;
+    el.classList.add('has-img');
+  } else {
+    el.textContent = (avatar && avatar.type === 'text' && avatar.value) ? avatar.value : 'XT';
+    el.style.backgroundImage = '';
+    el.classList.remove('has-img');
+  }
+}
+function applyProfile() {
+  const avatar = PROFILE.avatar;
+  applyAvatar($('brand-mark'), avatar);
+  applyAvatar($('profile-avatar-preview'), profileDraft.avatar || avatar);
+  const title = $('brand-title');
+  if (title) title.textContent = PROFILE.name || t('appTitleShort');
+  const input = $('profile-name');
+  if (input && document.activeElement !== input) input.value = PROFILE.name || '';
+  document.title = PROFILE.name ? `${PROFILE.name} · ${t('appSubShort')}` : t('appTitle');
+}
+function renderAvatarOptions() {
+  const options = [
+    ...(TEXT_AVATARS[CUR_LANG] || TEXT_AVATARS.zh).map((v) => ({ type: 'text', value: v })),
+    ...SKINS.map((s) => ({ type: 'img', value: s.file, title: localizeName(s.name) })),
+  ];
+  if (profileDraft.avatar && profileDraft.avatar.type === 'img' && profileDraft.avatar.value.startsWith('data:')) {
+    options.push(profileDraft.avatar);
+  }
+  const cur = profileDraft.avatar;
+  $('avatar-options').innerHTML = options.map((a, i) => {
+    const active = cur && cur.type === a.type && cur.value === a.value;
+    const label = a.type === 'text'
+      ? escapeHtml(a.value)
+      : `<img src="${escapeHtml(a.value)}" alt="${escapeHtml(a.title || 'Avatar')}" />`;
+    return `<button type="button" class="avatar-opt ${active ? 'active' : ''}" data-avatar="${i}" title="${escapeHtml(a.title || a.value)}">${label}</button>`;
+  }).join('');
+  $('avatar-options').querySelectorAll('[data-avatar]').forEach((btn) => {
+    btn.onclick = () => {
+      profileDraft.avatar = options[Number(btn.dataset.avatar)];
+      renderAvatarOptions();
+      applyAvatar($('profile-avatar-preview'), profileDraft.avatar);
+    };
+  });
+}
+function openProfile() {
+  profileDraft = { name: PROFILE.name, avatar: PROFILE.avatar };
+  $('profile-name').value = PROFILE.name || '';
+  renderAvatarOptions();
+  applyAvatar($('profile-avatar-preview'), profileDraft.avatar);
+  $('profile-modal').classList.remove('hidden');
+  $('profile-name').focus();
+}
+function initProfile() {
+  $('brand-btn').onclick = openProfile;
+  $('profile-close').onclick = () => $('profile-modal').classList.add('hidden');
+  $('profile-modal').addEventListener('click', (e) => {
+    if (e.target === $('profile-modal')) $('profile-modal').classList.add('hidden');
+  });
+  $('profile-name').oninput = () => {
+    profileDraft.name = $('profile-name').value.trim();
+    $('brand-title').textContent = profileDraft.name || t('appTitleShort');
+  };
+  $('profile-save').onclick = () => {
+    PROFILE.name = $('profile-name').value.trim().slice(0, 24);
+    PROFILE.avatar = profileDraft.avatar;
+    saveProfile();
+    applyProfile();
+    $('profile-modal').classList.add('hidden');
+    toast(t('profileSaved'));
+  };
+  $('profile-reset').onclick = () => {
+    PROFILE = { name: '', avatar: null };
+    saveProfile();
+    openProfile();
+    applyProfile();
+    toast(t('profileResetDone'));
+  };
+  $('profile-upload-input').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+        profileDraft.avatar = { type: 'img', value: canvas.toDataURL('image/png') };
+        renderAvatarOptions();
+        applyAvatar($('profile-avatar-preview'), profileDraft.avatar);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 }
 
 /* ---------- 事件绑定与启动 ---------- */
@@ -1157,16 +2124,12 @@ $('record-q').oninput = debounce(renderRecords);
 $('record-state').onchange = renderRecords;
 $('as-of-select').onchange = () => loadAll().catch((err) => toast(err.message, 'err'));
 
-async function loadClues() {
-  try {
-    const data = await api('/api/clues');
-    $('clue-note').textContent = data.handover_note;
-    $('clue-chat').textContent = data.group_chat;
-  } catch (e) { /* 线索面板为可选 */ }
-}
-
 initSettings();
+initCursorFx();
 initCompanion();
 initPageMenu();
+initNav();
+initMaster();
+initProfile();
 applySettings();
-loadAll().then(loadClues).catch((err) => toast(`${tri('加载失败：', '載入失敗：', 'Load failed: ')}${err.message}`, 'err'));
+loadAll().catch((err) => toast(t('toastLoadFailed') + err.message, 'err'));

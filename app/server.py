@@ -10,7 +10,7 @@ import mimetypes
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from . import assistant, config, store
 
@@ -97,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
                     "active_records": [r for r in store.list_records(state="active", as_of=as_of)
                                        + store.list_records(state="overdue", as_of=as_of)],
                     "model_mode": "course_model" if config.model_ready() else "offline_stub",
-                    "teachers": list(config.DEFAULT_TEACHERS),
+                    "teachers": store.list_teachers(),
                     "handover_at": config.HANDOVER_AT,
                 })
             if method == "GET" and path == "/api/overview":
@@ -117,6 +117,23 @@ class Handler(BaseHTTPRequestHandler):
                 })
             if method == "GET" and path == "/api/audit":
                 return self._json({"logs": store.audit_logs()})
+            if method == "GET" and path == "/api/master-data":
+                return self._json(store.master_data())
+            if method == "POST" and path == "/api/teachers":
+                data = self._body()
+                return self._json({"ok": True, **store.add_teacher(str(data.get("name") or ""))}, 201)
+            if method == "DELETE" and path.startswith("/api/teachers/"):
+                name = unquote(path.rsplit("/", 1)[-1])
+                return self._json({"ok": True, **store.delete_teacher(name)})
+            if method == "POST" and path == "/api/devices":
+                data = self._body()
+                return self._json({"ok": True, "device": store.add_device(data)}, 201)
+            if method == "PATCH" and path.startswith("/api/devices/"):
+                asset_id = unquote(path.rsplit("/", 1)[-1])
+                return self._json({"ok": True, "device": store.update_device(asset_id, self._body())})
+            if method == "DELETE" and path.startswith("/api/devices/"):
+                asset_id = unquote(path.rsplit("/", 1)[-1])
+                return self._json(store.delete_device(asset_id))
             if method == "POST" and path == "/api/parse":
                 data = self._body()
                 result = assistant.parse_message(str(data.get("text") or ""), data.get("context"))
@@ -167,6 +184,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PATCH(self) -> None:
         self._dispatch("PATCH")
+
+    def do_DELETE(self) -> None:
+        self._dispatch("DELETE")
 
 
 def create_server(host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:

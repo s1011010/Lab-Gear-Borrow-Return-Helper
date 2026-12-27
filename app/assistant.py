@@ -278,15 +278,21 @@ CHECKOUT_PATTERNS = ("借走", "借出", "借一下", "借我", "想借", "来�
                      "拿走", "带走", "申请借", "登记借", "能借", "方便借", "借给")
 QUERY_PATTERNS = ("哪些", "还在外", "还在外面", "谁借", "历史", "记录", "列表", "状态",
                   "有没有", "查一下", "查询", "借给过谁", "还差")
+RETURN_PATTERNS_EN = ("return", "check in", "check-in", "bring back", "hand back")
+CHECKOUT_PATTERNS_EN = ("borrow", "check out", "checkout", "take ", "lend")
+QUERY_PATTERNS_EN = ("list", "status", "history", "query", "who borrowed")
 CLUE_PATTERNS = ("没来", "还没来", "只在群里", "问了", "打算", "等通知", "等排课", "还没对上")
 
 
 def _detect_intent(text: str) -> tuple[str, list[str]]:
     scored = []
-    for intent, patterns in (("checkin", RETURN_PATTERNS),
-                             ("checkout", CHECKOUT_PATTERNS),
-                             ("query", QUERY_PATTERNS)):
-        hits = [(text.find(p), p) for p in patterns if p in text]
+    lowered = text.lower()
+    for intent, patterns, en_patterns in (
+        ("checkin", RETURN_PATTERNS, RETURN_PATTERNS_EN),
+        ("checkout", CHECKOUT_PATTERNS, CHECKOUT_PATTERNS_EN),
+        ("query", QUERY_PATTERNS, QUERY_PATTERNS_EN),
+    ):
+        hits = [(lowered.find(p.lower()), p) for p in (*patterns, *en_patterns) if p.lower() in lowered]
         if hits:
             scored.append((min(hits), intent, min(hits)[1]))
     if not scored:

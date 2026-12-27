@@ -100,5 +100,44 @@ class BusinessRuleTests(unittest.TestCase):
         self.assertEqual(store.overview(HANDOVER, self.db)["total_records"], before)
 
 
+    def test_master_data_add_and_protect_history(self):
+        before = store.overview(HANDOVER, self.db)
+        store.add_teacher("测试老师", self.db)
+        self.assertIn("测试老师", store.list_teachers(self.db))
+        dev = store.add_device({
+            "asset_id": "zz-99", "name": "测试开发板",
+            "model": "ESP32-DevKitC", "home_location": "嵌入式区 A1",
+        }, self.db)
+        self.assertEqual(dev["asset_id"], "ZZ-99")
+        self.assertEqual(store.overview(HANDOVER, self.db)["total_devices"], before["total_devices"] + 1)
+        store.checkout("ZZ-99", "测试代称", "", None, "测试老师",
+                       at="2026-12-18 18:10", db_path=self.db)
+        with self.assertRaises(store.BusinessError) as ctx:
+            store.delete_device("ZZ-99", self.db)
+        self.assertEqual(ctx.exception.code, "device_in_use")
+        with self.assertRaises(store.BusinessError) as ctx2:
+            store.delete_teacher("测试老师", self.db)
+        self.assertEqual(ctx2.exception.code, "teacher_in_use")
+        store.checkin("ZZ-99", "测试老师", at="2026-12-18 19:00", db_path=self.db)
+        # 已点收但仍有历史，设备仍不可删
+        with self.assertRaises(store.BusinessError) as ctx3:
+            store.delete_device("ZZ-99", self.db)
+        self.assertEqual(ctx3.exception.code, "device_in_use")
+        logs = store.audit_logs(20, self.db)
+        actions = {log["action"] for log in logs}
+        self.assertTrue({"add_teacher", "add_device"}.issubset(actions))
+
+    def test_master_data_delete_unused(self):
+        store.add_teacher("临时老师", self.db)
+        store.add_device({
+            "asset_id": "XX-01", "name": "临时设备",
+            "model": "ESP32-DevKitC", "home_location": "嵌入式区 A1",
+        }, self.db)
+        store.delete_teacher("临时老师", self.db)
+        store.delete_device("XX-01", self.db)
+        self.assertNotIn("临时老师", store.list_teachers(self.db))
+        self.assertNotIn("XX-01", [d["asset_id"] for d in store.list_devices(HANDOVER, self.db)])
+
+
 if __name__ == "__main__":
     unittest.main()

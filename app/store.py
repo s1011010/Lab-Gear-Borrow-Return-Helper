@@ -20,6 +20,7 @@ from . import config
 DATETIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 LEDGER_RE = re.compile(r"^(\d{2})-(\d{2})$")
+ASSET_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{1,19}$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS devices (
@@ -28,6 +29,11 @@ CREATE TABLE IF NOT EXISTS devices (
     model         TEXT NOT NULL,
     home_location TEXT NOT NULL,
     data_nature   TEXT NOT NULL DEFAULT '虚构教学数据'
+);
+
+CREATE TABLE IF NOT EXISTS teachers (
+    name          TEXT PRIMARY KEY,
+    created_at    TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS records (
@@ -195,6 +201,19 @@ def init_db(reset: bool = False, db_path=None) -> dict[str, Any]:
             imported = _import_csv(conn)
             conn.commit()
             _log(conn, "init_data", None, {"devices": imported[0], "records": imported[1]})
+            conn.commit()
+        # 老师名录：首次建表时放入默认老师及登记簿中出现过的老师，之后由用户维护
+        if conn.execute("SELECT COUNT(*) FROM teachers").fetchone()[0] == 0:
+            names = list(config.DEFAULT_TEACHERS)
+            for row in conn.execute("SELECT DISTINCT checkout_teacher, checkin_teacher FROM records"):
+                for val in (row[0], row[1]):
+                    name = _clean(val)
+                    if name and name not in names:
+                        names.append(name)
+            conn.executemany(
+                "INSERT OR IGNORE INTO teachers(name, created_at) VALUES (?, ?)",
+                [(name, config.now_text()) for name in names],
+            )
             conn.commit()
         return {
             "db_path": str(path),
@@ -446,7 +465,7 @@ def overview(as_of: date | None = None, db_path=None) -> dict[str, Any]:
         "checkout_today": sum(1 for r in records if r["checkout_at"].startswith(today)),
         "checkin_today": sum(1 for r in records if (r["checkin_at"] or "").startswith(today)),
         "models": sorted({d["model"] for d in devices}),
-        "teachers": list(config.DEFAULT_TEACHERS),
+        "teachers": list_teachers(db_path),
     }
 
 
@@ -456,5 +475,150 @@ def audit_logs(limit: int = 50, db_path=None) -> list[dict[str, Any]]:
         return [dict(r) for r in conn.execute(
             "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)
         )]
+    finally:
+        conn.close()
+
+
+# ---------- 基础资料维护：经手老师 / 设备台账 ----------
+def list_teachers(db_path=None) -> list[str]:
+    conn = connect(db_path)
+    try:
+        return [r[0] for r in conn.execute("SELECT name FROM teachers ORDER BY rowid")]
+    finally:
+        conn.close()
+
+
+def add_teacher(name: str, db_path=None) -> dict[str, Any]:
+    text = _clean(name) or ""
+    if not text:
+        raise BusinessError("请填写老师姓名", "missing_teacher")
+    if len(text) > 30:
+        raise BusinessError("老师姓名不能超过 30 个字", "bad_teacher")
+    conn = connect(db_path)
+    try:
+        with conn:
+            if conn.execute("SELECT 1 FROM teachers WHERE name = ?", (text,)).fetchone():
+                raise BusinessError(f"老师「{text}」已在名录中", "teacher_exists")
+            conn.execute("INSERT INTO teachers(name, created_at) VALUES (?, ?)", (text, config.now_text()))
+            _log(conn, "add_teacher", None, {"name": text})
+        return {"name": text, "teachers": list_teachers(db_path)}
+    finally:
+        conn.close()
+
+
+def delete_teacher(name: str, db_path=None) -> dict[str, Any]:
+    text = _clean(name) or ""
+    conn = connect(db_path)
+    try:
+        with conn:
+            row = conn.execute("SELECT 1 FROM teachers WHERE name = ?", (text,)).fetchone()
+            if not row:
+                raise BusinessError("老师不在名录中", "not_found")
+            used = conn.execute(
+                "SELECT COUNT(*) FROM records WHERE checkout_teacher = ? OR checkin_teacher = ?",
+                (text, text),
+            ).fetchone()[0]
+            if used:
+                raise BusinessError(f"「{text}」已有 {used} 笔签认记录，不能删除", "teacher_in_use")
+            conn.execute("DELETE FROM teachers WHERE name = ?", (text,))
+            _log(conn, "delete_teacher", None, {"name": text})
+        return {"ok": True, "teachers": list_teachers(db_path)}
+    finally:
+        conn.close()
+
+
+def _clean_device_fields(payload: dict[str, Any]) -> tuple[str, str, str, str]:
+    asset_id = (_clean(payload.get("asset_id")) or "").upper()
+    name = _clean(payload.get("name")) or ""
+    model = _clean(payload.get("model")) or ""
+    home_location = _clean(payload.get("home_location")) or ""
+    if not ASSET_ID_RE.match(asset_id):
+        raise BusinessError("资产编号需为 2–20 位字母、数字、短横线或下划线", "bad_asset")
+    if not name or len(name) > 40:
+        raise BusinessError("请填写设备名称（不超过 40 字）", "bad_name")
+    if not model or len(model) > 40:
+        raise BusinessError("请填写型号或套件标识（不超过 40 字）", "bad_model")
+    if not home_location or len(home_location) > 40:
+        raise BusinessError("请填写归位位置（不超过 40 字）", "bad_location")
+    return asset_id, name, model, home_location
+
+
+def add_device(payload: dict[str, Any], db_path=None) -> dict[str, Any]:
+    asset_id, name, model, home_location = _clean_device_fields(payload)
+    conn = connect(db_path)
+    try:
+        with conn:
+            if conn.execute("SELECT 1 FROM devices WHERE asset_id = ?", (asset_id,)).fetchone():
+                raise BusinessError(f"资产编号 {asset_id} 已在设备台账中", "device_exists")
+            conn.execute(
+                "INSERT INTO devices(asset_id, name, model, home_location, data_nature) "
+                "VALUES (?, ?, ?, ?, '虚构教学数据')",
+                (asset_id, name, model, home_location),
+            )
+            _log(conn, "add_device", None, {"asset_id": asset_id, "name": name,
+                                            "model": model, "home_location": home_location})
+        return {"asset_id": asset_id, "name": name, "model": model, "home_location": home_location}
+    finally:
+        conn.close()
+
+
+def update_device(asset_id: str, changes: dict[str, Any], db_path=None) -> dict[str, Any]:
+    allowed = {"name", "model", "home_location"}
+    unknown = set(changes) - allowed
+    if unknown:
+        raise BusinessError(f"不允许修改字段：{', '.join(sorted(unknown))}", "bad_field")
+    changes = {k: _clean(v) or "" for k, v in changes.items() if k in allowed}
+    if not changes:
+        raise BusinessError("没有需要修改的内容", "bad_field")
+    for key, label in (("name", "设备名称"), ("model", "型号"), ("home_location", "归位位置")):
+        if key in changes and (not changes[key] or len(changes[key]) > 40):
+            raise BusinessError(f"{label}不能为空且不超过 40 字", "bad_field")
+    asset_id = (_clean(asset_id) or "").upper()
+    conn = connect(db_path)
+    try:
+        with conn:
+            before = conn.execute("SELECT * FROM devices WHERE asset_id = ?", (asset_id,)).fetchone()
+            if before is None:
+                raise BusinessError("未找到该设备", "not_found")
+            sql = ", ".join(f"{k} = ?" for k in changes)
+            conn.execute(f"UPDATE devices SET {sql} WHERE asset_id = ?", (*changes.values(), asset_id))
+            _log(conn, "update_device", None, {
+                "asset_id": asset_id,
+                "before": {k: before[k] for k in changes},
+                "after": changes,
+            })
+            row = conn.execute("SELECT * FROM devices WHERE asset_id = ?", (asset_id,)).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def delete_device(asset_id: str, db_path=None) -> dict[str, Any]:
+    asset_id = (_clean(asset_id) or "").upper()
+    conn = connect(db_path)
+    try:
+        with conn:
+            row = conn.execute("SELECT * FROM devices WHERE asset_id = ?", (asset_id,)).fetchone()
+            if row is None:
+                raise BusinessError("未找到该设备", "not_found")
+            used = conn.execute("SELECT COUNT(*) FROM records WHERE asset_id = ?", (asset_id,)).fetchone()[0]
+            if used:
+                raise BusinessError(f"{asset_id} 已有 {used} 笔登记记录，不能删除", "device_in_use")
+            conn.execute("DELETE FROM devices WHERE asset_id = ?", (asset_id,))
+            _log(conn, "delete_device", None, {"asset_id": asset_id, "name": row["name"]})
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+def master_data(db_path=None) -> dict[str, Any]:
+    conn = connect(db_path)
+    try:
+        return {
+            "teachers": list_teachers(db_path),
+            "models": [r[0] for r in conn.execute("SELECT DISTINCT model FROM devices ORDER BY model")],
+            "home_locations": [r[0] for r in conn.execute(
+                "SELECT DISTINCT home_location FROM devices ORDER BY home_location")],
+        }
     finally:
         conn.close()
